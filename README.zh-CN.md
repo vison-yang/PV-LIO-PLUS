@@ -26,7 +26,7 @@ PV-LIO-PLUS 是一个 ROS1 激光-惯性里程计（LIO）框架，集成多种�
 
 当前算法清单要求：**提出新的地图数据结构或实质改进地图数据结构，是该方法的创新点之一**。仅使用已有地图，或只改变残差、采样、查询策略及估计流程，不满足收录条件。[资格审查](paper/notes/MAP_BACKEND_SCOPE_REVIEW.md)记录逐项论文页码、结构证据和判定。实际移植须保留支撑资格的结构创新；删去这些特征后留下的通用容器，不能继续代表原地图。
 
-观测和权重组件有独立开关，默认使用原后端观测。四个共享点面后端可选固定尺度 GM 权重。`ikdtree` 可选 GenZ 点面与点点混合观测，由公共 IKFoM 执行更新。测试数据与外参用法见工作区 `AGENTS.md`。 [观测与权重方案](doc/OBSERVATION_INTEGRATION_PLAN.md) · [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+观测和权重组件有独立开关，默认使用原后端观测。四个共享点面后端可选固定尺度 GM。`ikdtree` 可选 GenZ 混合观测，`ig_lio_plane` 可选 `ig_lio_gicp_irls`。两者使用公共 IKFoM。测试数据与外参用法见工作区 `AGENTS.md`。 [观测与权重方案](doc/OBSERVATION_INTEGRATION_PLAN.md) · [GICP 验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
 
 ### 已集成的局部地图后端
 

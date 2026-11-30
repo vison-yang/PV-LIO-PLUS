@@ -1,0 +1,135 @@
+{
+  "recorded_on": "2026-11-30",
+  "source_base_before_increment": "2224a6f619883fefeed4330e45b56baffb709d62",
+  "implementation_commit": "9504783e65c26c72e37961fdde3064024b25e240",
+  "node_sha256": "ef4391678072106aa4532d435ed877879fce31c871ea3416f2e553c68d5e8da8",
+  "build": {
+    "count_frozen_files": 138,
+    "frozen_inputs_sha256": "d69fbaed36bce44141f7d855f7478d57f502749ffca71d4b5035ba2e6c27992c",
+    "first_make_exit_code": 2,
+    "first_make_observation": "Built the node; Make was initially invoked before the regenerated test rule appeared.",
+    "final_build_exit_code": 0,
+    "ldd_r_passed": true,
+    "ctest_passed": "5/5",
+    "gtest_suites": {
+      "weight_model": 15,
+      "map_contract": 19,
+      "ig_lio": 11,
+      "ig_lio_gicp": 7
+    },
+    "python_config_cases": 15,
+    "python_mapping_comparisons": 186,
+    "ctest_log": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round2/gicp_build/ctest.log",
+    "ctest_log_sha256": "5fc0caa6540e6bfbe0c49ef2c97aead423c392dac128439b70cc977e18dafbf2"
+  },
+  "short_window": {
+    "dataset": "record_01",
+    "bag_sha256": "0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694",
+    "record_window_ns_inclusive": [
+      12614334000000,
+      12644334000000
+    ],
+    "input_topics": {
+      "/lidar/data": {
+        "count": 299,
+        "normalized_header_payload_sha256": "09f19694454c671d7dd9a08d31176d7da89131ce0cce8f63de97498bfd213022"
+      },
+      "/s316_imu": {
+        "count": 6056,
+        "normalized_header_payload_sha256": "ec4a4f85a31268cf87631ebfce586d93d53bb50a653d79236845fe4fd360495d"
+      }
+    },
+    "sensor_profile_sha256": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968",
+    "map_profile_sha256": "cef993b2ef5e8da141de62e85e0a552e703ec325067f67a3ea261660df5037f7",
+    "rate": 0.5,
+    "isolated_ros_masters": true,
+    "cases": {
+      "backend_default": {
+        "summary_sha256": "5507e4e7096d8b20689294d48fdb544b5490398303451bd759f1a7e8ebdb5b1d",
+        "summary_path": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round2/gicp_short_backend_default/summary.json",
+        "observation_profile_sha256": "00782a4da356d99106feefb0d2246129690646b2579890e04f5e51f3aab2944b",
+        "output_frames": 287,
+        "effective_correspondences_min_max": [
+          529,
+          1353
+        ],
+        "observation_rejections": 0,
+        "converged_frames": 170,
+        "trajectory_sha256": "1166edab3d9787319616d43ea0764b961b42beef1815cde7d1244de302f18a06",
+        "accumulated_pcd_sha256": "f4492147c6aea6a16011354921e6d25e015a92f124d57e5958e24a8b2d186e5c",
+        "accumulated_pcd_points": 3072986
+      },
+      "ig_lio_gicp_irls": {
+        "summary_sha256": "97c4fdad03e3958c6c21a46a86e5750daaa2f979db5f34157696d11a5de0d8b5",
+        "summary_path": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round2/gicp_short_ig_lio_gicp_irls/summary.json",
+        "observation_profile_sha256": "33f996696cc89389811304656ea872ab7fd48406c8b51173a591e55d65f345c4",
+        "output_frames": 287,
+        "effective_correspondences_min_max": [
+          237,
+          1296
+        ],
+        "observation_rejections": 0,
+        "converged_frames": 243,
+        "trajectory_sha256": "27bac84b3840b3b9b70136accb9c13da3c915dec5b12d9146ef38437f42c7a05",
+        "accumulated_pcd_sha256": "5491c4f443281b001d32167463315378b7f2d1af490808d47454304154446bcf",
+        "accumulated_pcd_points": 3072986
+      }
+    },
+    "same_saved_pose_rows_during_first_20_preheat_frames": true,
+    "new_and_historical_default_trajectory_and_pcd_byte_equal": true,
+    "gicp_active_frames": 267,
+    "gicp_started_at_output_frame": 21,
+    "gicp_active_frame_diagnostic_ranges": {
+      "effective_points": [
+        237,
+        954
+      ],
+      "gicp_active": [
+        1,
+        1
+      ],
+      "observation_rows": [
+        711,
+        2862
+      ],
+      "gicp_callbacks": [
+        3,
+        5
+      ],
+      "gicp_source_insufficient": [
+        149,
+        562
+      ],
+      "gicp_source_invalid": [
+        0,
+        0
+      ],
+      "gicp_target_insufficient": [
+        0,
+        166
+      ],
+      "gicp_target_invalid": [
+        0,
+        0
+      ],
+      "gicp_numeric_rejected": [
+        0,
+        0
+      ],
+      "gicp_gate_rejected": [
+        0,
+        3
+      ]
+    },
+    "position_difference_rms_m": 0.049598243,
+    "position_difference_max_m": 0.163297984,
+    "position_difference_final_m": 0.053434115,
+    "both_validated_binary_pcd_xyz": true,
+    "both_observed_natural_selected_window_eof_and_final_drain": true
+  },
+  "scope": [
+    "Opt-in observation uses the existing iG-LIO map and shared IKFoM. Fixed 20-frame point-plane preheat.",
+    "Geometry weights and gate are fixed experiment values; independent ground truth, calibrated covariance and controlled performance are open.",
+    "Runtime diagnostics expose row and rejection counts; residual quantiles, information spectrum and spatial coverage were not instrumented."
+  ]
+}

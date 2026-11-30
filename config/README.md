@@ -41,9 +41,12 @@ roslaunch pv_lio_plus mapping.launch backend:=c3p_voxelmap
 roslaunch pv_lio_plus mapping_solid.launch backend:=ivox rviz:=false
 roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=i_octree observation:=geman_mcclure rviz:=false
 roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=ikdtree observation:=genz_hybrid rviz:=false
+roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=ig_lio_plane observation:=ig_lio_gicp_irls rviz:=false
 ```
 
 三个传感器入口默认选择 Avia/Mid360 的 `voxelmap_plus` 和 Solid 的 `ivox`，并加载对应后端文件。`backend` 必须是表中的名称。`observation` 省略或设为 `none` 时跳过观测预设。`backend_default` 显式恢复后端观测与权重，`geman_mcclure` 选用后端原观测并加权，适用于 `ikdtree`、`ivox`、`i_octree` 和 `ig_lio_plane`。`genz_hybrid` 只支持 `ikdtree`，使用 `backend_default` 权重选项，由混合观测内部生成信息。`genz_scale_m`、`genz_sigma_m` 的预设起始值均为 0.1 m，需按实际数据核验。切换实验应选择明确的观测配置或使用干净的 ROS master。 [混合观测设计](../doc/GENZ_HYBRID_DESIGN.md)
+
+`ig_lio_gicp_irls` 只支持 `ig_lio_plane`，权重选项须为 `backend_default`。预设 `ig_gicp_preheat_frames: 20`，先用点面积累地图，再切换到三维 GICP。在启用该 profile 时，timing CSV 附加切换标志、对应行数及支持拒绝计数。 [GICP 设计和验收](../doc/IG_LIO_GICP_DESIGN.md)
 
 单独加载传感器文件不包含完整地图参数。手动加载时也按传感器、后端、可选观测的顺序执行。例如：
 
@@ -60,6 +63,7 @@ runner 与 launch 使用相同的传感器后端顺序；`backend_config_mode` �
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms c3p_voxelmap
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ivox --observation-profile geman_mcclure
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ikdtree --observation-profile genz_hybrid
+python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ig_lio_plane --observation-profile ig_lio_gicp_irls
 ```
 
 `--backend-presets` 仅作为兼容旧命令的 no-op 保留，当前总是加载所选后端文件。每次结果归档 backend、sensor 和可选 observation 的副本及 SHA-256；生成的 launch 引用归档副本。

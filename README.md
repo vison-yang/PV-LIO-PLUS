@@ -110,7 +110,7 @@ source/build record is historical.
 
 
 
-Hybrid and LIO-GVM are awaiting their semantic inputs and author headers, respectively. The separate iG-LIO GICP design is ready for implementation on the shared filter. [GICP design](doc/IG_LIO_GICP_DESIGN.md)
+`ig_lio_plane` also provides the opt-in `ig_lio_gicp_irls` profile on the shared filter. Its 30-second replay verifies the transition from point-to-plane preheat to three-dimensional observations. Hybrid and LIO-GVM are awaiting semantic inputs and author headers. [GICP design and validation](doc/IG_LIO_GICP_DESIGN.md)
 
 | Map / method | Collected official source | Recorded build | Integration work |
 | --- | --- | --- | --- |

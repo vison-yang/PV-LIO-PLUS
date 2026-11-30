@@ -20,11 +20,11 @@
 | `mapping/map_type` | 现有地图名称，以及将来新增的结构后端 | 第一类选择器；不因第二类选项改变。 |
 | `observation/weight_model` | `backend_default`、`geman_mcclure` | 首包实现，默认 `backend_default`；GM 只允许 `ikdtree`、`ivox`、`i_octree`、`ig_lio_plane`。 |
 | `observation/gm_scale_m` | 正有限长度，单位米 | GM 显式尺度；profile 提供起始值，需按数据校准，不是作者自适应尺度复现。 |
-| `observation/model` | `backend_default`、`genz_hybrid` | 默认 `backend_default`。`genz_hybrid` 仅支持 `ikdtree`。 |
+| `observation/model` | `backend_default`、`genz_hybrid`、`ig_lio_gicp_irls` | 默认 `backend_default`。`genz_hybrid` 用于 `ikdtree`，`ig_lio_gicp_irls` 用于 `ig_lio_plane`。 |
 | `observation/genz_scale_m`、`observation/genz_sigma_m` | 有限正长度，单位米 | GenZ 的鲁棒尺度与观测噪声尺度。预设均为 0.1 m。 |
 | 自适应关联门限 | 独立布尔开关与尺度状态 | 后续设计；首包不改变搜索范围或匹配点集。 |
 
-GenZ 启用后须将 `observation/weight_model` 设为 `backend_default`，由混合观测本身构造信息，避免叠加第二层 GM。GenZ 观测行数按 1 行/点面、3 行/点点计数；混合系数则按两类匹配点数计算，二者不能混用。
+GenZ 与 iG-LIO GICP 均通过自身观测构造信息，启用时须将 `observation/weight_model` 设为 `backend_default`。GenZ 观测行数按 1 行/点面、3 行/点点计数，混合系数按匹配点数计算。iG-LIO GICP 每个有效对应生成三行。 [iG-LIO GICP 设计](IG_LIO_GICP_DESIGN.md)
 
 观测配置独立放入 `config/observations/`，launch 在 sensor、backend 配置之后按需加载，未选择时保留传感器配置值及旧行为。兼容 launch 透传选项，runner 须保存选项、实际 profile 内容与 SHA-256。非法名称、不支持的地图组合、非有限或非正尺度须在节点初始化时拒绝，不能静默回退。默认 profile 应显式恢复后端权重，便于做开关对照。
 

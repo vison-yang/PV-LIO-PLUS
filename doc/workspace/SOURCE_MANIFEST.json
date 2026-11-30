@@ -35,8 +35,9 @@
         ],
         "method": "Safety-focused local reimplementation based on the pinned upstream voxel-map source; not a byte-for-byte copy of the complete author package.",
         "selector": "ig_lio_plane",
-        "observation": "Shared five-point float-QR scalar point-to-plane adapter; author GICP is not included.",
-        "status": "Source-integrated; build/link and synthetic history retained separately. Current 30-second and 197.190-second IMU-supported point-plane replays passed. Author GICP remains unimplemented; calibrated accuracy is unvalidated.",
+        "observation": "Shared five-point float-QR scalar point-to-plane by default, with opt-in three-dimensional GICP Huber IRLS on the shared IKFoM.",
+        "status": "Point-plane short and IMU-supported long windows passed. The GICP adaptation passed CTest 5/5 and paired 30-second replay. Author estimator equivalence and calibrated accuracy remain open.",
+        "gicp_validation_record": "doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json",
         "validation_record": "doc/workspace/evidence/IG_LIO_RESULTS.json",
         "runtime_validation_record": "doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json",
         "latest_runtime_validation_record": "doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json"
@@ -317,7 +318,7 @@
       "local_commit": "a75b362f085271505351b1fdc592f46d77d1f5aa",
       "branch": "main",
       "build_group": "catkin-src",
-      "scope": "Historical complete author source collection. The integrated ig_lio_plane variant retains incremental voxel sufficient statistics and native point maintenance. The complete author checkout is absent locally. The separate GICP design is in doc/IG_LIO_GICP_DESIGN.md and awaits implementation.",
+      "scope": "Historical complete author source collection. The integrated ig_lio_plane variant retains incremental voxel sufficient statistics and native point maintenance. The complete author checkout is absent locally. The local GICP IRLS observation uses the common PV-LIO-PLUS estimator as documented in doc/IG_LIO_GICP_DESIGN.md.",
       "local_changes": [],
       "compatibility_patch": "patches/ig_lio.patch",
       "patch_base_commit": "2d79259e3aaa5bbb10d6b13234398760bbacf8f5",
@@ -445,6 +446,6 @@
   },
   "patches_note": "Patches are full worktree deltas against the pinned author commit, including relevant compatibility edits already present when this task began. They do not replace the source repositories. Apply only to the matching clean author baseline.",
   "scope_reviewed_on": "2026-11-16",
-  "scope_note": "The two tracks cover eleven map selectors and opt-in observation components. Fixed-scale GM is available on four common point-plane backends. GenZ hybrid uses the ikdtree selector and shared IKFoM. Hybrid awaits semantic inputs, LIO-GVM awaits author headers, and iG-LIO GICP has a separate design. Current build and replay scope is documented in doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json. Earlier source pins, upstream build outcomes and replays remain in their dated records.",
+  "scope_note": "The two tracks cover eleven map selectors and opt-in observation components. Fixed-scale GM is available on four common point-plane backends. GenZ hybrid and iG-LIO GICP IRLS use the shared IKFoM. Hybrid awaits semantic inputs and LIO-GVM awaits author headers. Build, replay and historical upstream outcomes remain in their dated evidence records.",
   "map_structure_eligibility_reviewed_on": "2026-11-15"
 }
