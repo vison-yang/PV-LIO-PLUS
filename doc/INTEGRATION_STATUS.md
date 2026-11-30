@@ -228,8 +228,7 @@ node and seven test targets built, `ldd -r` passed, and CTest passed 7/7
 [current results](workspace/evidence/MAP_MANAGER_ADAPTER_RESULTS.json) and
 [refactor progress](MAP_MANAGER_REFACTOR_PLAN.md) for source and binary identity.
 The later current-node 30-second replay passed with 299 LiDAR / 6056 IMU messages and 287 outputs; see the [dedicated acceptance record](workspace/evidence/MAP_ACCEPTANCE_20261117.json).
-Bitwise equivalence and performance A/B validation remain pending;
-earlier backend replays do not validate this refactor.
+Exact historical builds of `d11834a` and `480d8a6` later produced 701 byte-equal normalized Odometry messages in each of two prefix repeats per build. The two successful full-window runs matched 899 messages, while two other runs of `d11834a` crashed before drain. Native map internals and controlled performance remain open. [Historical A/B evidence](workspace/evidence/I_OCTREE_ADAPTER_AB_20261130.json)
 
 ### Unmatched-query outputs
 

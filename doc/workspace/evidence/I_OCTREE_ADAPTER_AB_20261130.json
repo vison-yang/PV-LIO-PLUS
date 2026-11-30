@@ -1,0 +1,231 @@
+{
+  "recorded_on": "2026-11-30",
+  "scope": "Exact historical adapter inputs, Avia ROS1 record, geometric window off",
+  "before_commit": "d11834a9a1220e6bd86f4b9c4472d83221e139c9",
+  "after_commit": "480d8a6291a40544d0b59765920b3e6b8cdf609d",
+  "artifact_root": "/home/yxy/output/agent/pv_lio_plus_octree_ab/20261130_round1",
+  "artifact_report_sha256": "e3ef043c361df8ce6014ee3b98d51984c806005e4a3e72c48a927404448ba329",
+  "dataset": "avia_archive_01",
+  "bag_sha256": "583157ac009286374b5c1648fd11f42ec755525d43fe34f62de187c8ffde5a73",
+  "isolated_builds": {
+    "build_exit_codes": [
+      0,
+      0
+    ],
+    "target": "pv_lio_plus_node",
+    "ldd_r_ok": true,
+    "same_source_native_blobs": {
+      "include/map_manager/native/i_octree/i_octree.cpp": "b6fc68ed51c9fa77789ed22d3208155fe30649d3",
+      "include/map_manager/native/i_octree/i_octree.hpp": "a03b96e852f9c1567ba2bf9edf9ba9f1c7a43d0f"
+    },
+    "identical_native_static_library_sha256": "6bb92ae36571c030228b9f1baf20018ce10c2b489d71acde3e11931396bba4b3",
+    "strict_fp_flags": [
+      "-fno-fast-math",
+      "-fno-associative-math",
+      "-ffp-contract=off",
+      "-fno-lto"
+    ],
+    "archives_manifest_sha256": "9eb43b9a3568a4cda1f963a55bcf0c508c08ae47840a8294ecf04bd36e88c8b1"
+  },
+  "replay": {
+    "rate": 0.25,
+    "isolated_ros_masters": true,
+    "imu_tail_record_sec": 0.05,
+    "record_time_selection_and_header_time_processing": true,
+    "header_seq_normalized_for_message_comparison": true
+  },
+  "windows": {
+    "full": {
+      "record_window": {
+        "start_ns": 1608799589684113877,
+        "lidar_end_ns_inclusive": 1608799599684113877,
+        "imu_end_ns_inclusive": 1608799599734113877
+      },
+      "independent_input_monitor": {
+        "/livox/lidar": {
+          "count": 1001,
+          "sha256": "f2d89d0e67167564efa1e75fcac6516f405d5d69d7782a0ba5008ffad231e3e1"
+        },
+        "/livox/imu": {
+          "count": 2029,
+          "sha256": "81b8b2c104c2f7f10ac1355a8b511ae154c66fc375651265f3d59397a343f642"
+        }
+      },
+      "last_supported_frame_ns": 303799323345
+    },
+    "prefix": {
+      "record_window": {
+        "start_ns": 1608799589684113877,
+        "lidar_end_ns_inclusive": 1608799597703900557,
+        "imu_end_ns_inclusive": 1608799597753900557
+      },
+      "independent_input_monitor": {
+        "/livox/lidar": {
+          "count": 802,
+          "sha256": "541f0bc83b2af41d272ee6fd1ccf08655dea65e487b165a8add8e885604d2b33"
+        },
+        "/livox/imu": {
+          "count": 1631,
+          "sha256": "cc5fb443ad5d9c5161245a83d576e5a3f3d8d9a4838558d792d6fe409c406555"
+        }
+      },
+      "last_supported_frame_ns": 301808475198
+    }
+  },
+  "successful_runs": {
+    "baseline_before_1": {
+      "commit": "d11834a9a1220e6bd86f4b9c4472d83221e139c9",
+      "summary": "baseline_before_1/summary.json",
+      "summary_sha256": "8b467d1c204f661e51f09ca6d8de18d29091d62e3cc21719b62606eeb62594eb",
+      "binary_sha256": "92342d39a4c2c5732a4e94ea35dbee8ca0e521ed9b4788e78a8b1b2623a9c304",
+      "source_archive_sha256": "ac4929fd6a2c98121890524def23badf5cbd5b0edca7ece5d53f7e098b62a4d4",
+      "output_frames": 899,
+      "odometry_archive_sha256": "33445cd4c6ecddb04e046628856915eb98bbd85bbc0adb1a14cf641434cb9e90",
+      "accumulated_pcd_sha256": "c1158eb44d9cbe4ad2d4c25898d1391348e3f579a6572774df28023bbd638705",
+      "accumulated_pcd_points": 1255940
+    },
+    "adapter_after_1": {
+      "commit": "480d8a6291a40544d0b59765920b3e6b8cdf609d",
+      "summary": "adapter_after_1/summary.json",
+      "summary_sha256": "c6fa2d68ba76f32f17d131da2bbaf9d8f9ad97dc9ef942fff2b6ba36ade79656",
+      "binary_sha256": "c3bde14a8014c8ae6a664eddd58a1b90f85796a472c8ee85454a10200c21285a",
+      "source_archive_sha256": "95fec726024f85f0ce74b08cf67c06e24c96d4f2687989894cad4ac7526108e9",
+      "output_frames": 899,
+      "odometry_archive_sha256": "33445cd4c6ecddb04e046628856915eb98bbd85bbc0adb1a14cf641434cb9e90",
+      "accumulated_pcd_sha256": "c1158eb44d9cbe4ad2d4c25898d1391348e3f579a6572774df28023bbd638705",
+      "accumulated_pcd_points": 1255940
+    },
+    "prefix_before_1": {
+      "commit": "d11834a9a1220e6bd86f4b9c4472d83221e139c9",
+      "summary": "prefix_before_1/summary.json",
+      "summary_sha256": "e6a0ca3de216f4f5e21fc0d1a6de4759148d43e75b81ac3fbdaef4a5bd85e946",
+      "binary_sha256": "92342d39a4c2c5732a4e94ea35dbee8ca0e521ed9b4788e78a8b1b2623a9c304",
+      "source_archive_sha256": "ac4929fd6a2c98121890524def23badf5cbd5b0edca7ece5d53f7e098b62a4d4",
+      "output_frames": 701,
+      "odometry_archive_sha256": "aedc8e533c67be4e8505d8d84460506f8248dda63b9bdcf9c92d6c92b38c914c",
+      "accumulated_pcd_sha256": "4a6387f0fbe8d73559021f195b18e35fc0e699a3a30e64822bb95bb9ee88613b",
+      "accumulated_pcd_points": 899324
+    },
+    "prefix_before_2": {
+      "commit": "d11834a9a1220e6bd86f4b9c4472d83221e139c9",
+      "summary": "prefix_before_2/summary.json",
+      "summary_sha256": "d3e26682d9192650800ca1ed1ae848d3eda24f6ce419e1c447ca7e7e78544a54",
+      "binary_sha256": "92342d39a4c2c5732a4e94ea35dbee8ca0e521ed9b4788e78a8b1b2623a9c304",
+      "source_archive_sha256": "ac4929fd6a2c98121890524def23badf5cbd5b0edca7ece5d53f7e098b62a4d4",
+      "output_frames": 701,
+      "odometry_archive_sha256": "aedc8e533c67be4e8505d8d84460506f8248dda63b9bdcf9c92d6c92b38c914c",
+      "accumulated_pcd_sha256": "4a6387f0fbe8d73559021f195b18e35fc0e699a3a30e64822bb95bb9ee88613b",
+      "accumulated_pcd_points": 899324
+    },
+    "prefix_after_1": {
+      "commit": "480d8a6291a40544d0b59765920b3e6b8cdf609d",
+      "summary": "prefix_after_1/summary.json",
+      "summary_sha256": "f7a134e29f27b023550681912db4c9da0bbf8f277f34a267076b47dfb4a7a526",
+      "binary_sha256": "c3bde14a8014c8ae6a664eddd58a1b90f85796a472c8ee85454a10200c21285a",
+      "source_archive_sha256": "95fec726024f85f0ce74b08cf67c06e24c96d4f2687989894cad4ac7526108e9",
+      "output_frames": 701,
+      "odometry_archive_sha256": "aedc8e533c67be4e8505d8d84460506f8248dda63b9bdcf9c92d6c92b38c914c",
+      "accumulated_pcd_sha256": "4a6387f0fbe8d73559021f195b18e35fc0e699a3a30e64822bb95bb9ee88613b",
+      "accumulated_pcd_points": 899324
+    },
+    "prefix_after_2": {
+      "commit": "480d8a6291a40544d0b59765920b3e6b8cdf609d",
+      "summary": "prefix_after_2/summary.json",
+      "summary_sha256": "67bf6c9a929447a79fe32af3c51e0ad21cc9a6da17f6cd0b2a8802d831eba95b",
+      "binary_sha256": "c3bde14a8014c8ae6a664eddd58a1b90f85796a472c8ee85454a10200c21285a",
+      "source_archive_sha256": "95fec726024f85f0ce74b08cf67c06e24c96d4f2687989894cad4ac7526108e9",
+      "output_frames": 701,
+      "odometry_archive_sha256": "aedc8e533c67be4e8505d8d84460506f8248dda63b9bdcf9c92d6c92b38c914c",
+      "accumulated_pcd_sha256": "4a6387f0fbe8d73559021f195b18e35fc0e699a3a30e64822bb95bb9ee88613b",
+      "accumulated_pcd_points": 899324
+    }
+  },
+  "comparisons": {
+    "full_single": {
+      "file": "comparison_full_single.json",
+      "sha256": "2ff46b7d30a8673df77414143242df13cd30b30dd0266b451c4c69448e60770a",
+      "byte_equal_normalized_odometry_frames": 899,
+      "pcd_byte_equal": true,
+      "per_frame_stats_differing_count": {
+        "converged": 0,
+        "effective_points": 0,
+        "map_size_native": 0
+      }
+    },
+    "prefix_baseline": {
+      "file": "comparison_prefix_baseline.json",
+      "sha256": "919d7296332c3b522d7b35ffd00564cbc20fc84fb2256b1d5f286011c2b868e1",
+      "byte_equal_normalized_odometry_frames": 701,
+      "pcd_byte_equal": true,
+      "per_frame_stats_differing_count": {
+        "converged": 0,
+        "effective_points": 0,
+        "map_size_native": 0
+      }
+    },
+    "prefix_adapter": {
+      "file": "comparison_prefix_adapter.json",
+      "sha256": "a521915cd83fb178ec7ae761e02a3321eb7ef2ed3d06ad3bf7cde0d4b925af11",
+      "byte_equal_normalized_odometry_frames": 701,
+      "pcd_byte_equal": true,
+      "per_frame_stats_differing_count": {
+        "converged": 0,
+        "effective_points": 0,
+        "map_size_native": 0
+      }
+    },
+    "prefix_after_repeat": {
+      "file": "comparison_prefix_after_repeat.json",
+      "sha256": "1ba8a764b5771c24a1304a7ab90f4a849cb0a8d4ca796b8048a2bdd5d09dd279",
+      "byte_equal_normalized_odometry_frames": 701,
+      "pcd_byte_equal": true,
+      "per_frame_stats_differing_count": {
+        "converged": 0,
+        "effective_points": 0,
+        "map_size_native": 0
+      }
+    }
+  },
+  "full_window_before_failures": {
+    "baseline_before_2": {
+      "summary": "baseline_before_2/summary.json",
+      "summary_sha256": "0a083ac95e38891a52b49e595fa8779945bbe0d987d82736f1a8a1aeb3d9a197",
+      "observed_frames_before_failure": 701,
+      "byte_equal_partial_odometry_frames": 701,
+      "last_observed_ns": 301808475198,
+      "node_returncode": null,
+      "kernel_file": "baseline_before_2.kernel.txt",
+      "kernel_sha256": "457e0578ff1a00f453ff34e06e96f4c604ad48f1c431c39e6cd79838c623d512"
+    },
+    "baseline_before_3": {
+      "summary": "baseline_before_3/summary.json",
+      "summary_sha256": "4f0cf2d9dcbe77e773d8e4380969a977a0bb2b889b5dd1430eb24832624401b1",
+      "observed_frames_before_failure": 727,
+      "byte_equal_partial_odometry_frames": 727,
+      "last_observed_ns": 302076579569,
+      "node_returncode": -11,
+      "kernel_file": "baseline_before_3.kernel.txt",
+      "kernel_sha256": "a7a53084c5e95f275c413a5d2f6cfdb7c8c38552ceb08daef9072c6ec5e5c311"
+    }
+  },
+  "reproduced_failure_location": {
+    "symbol": "bounds_distance(Aabb const&, Point3d const&)",
+    "elf_offset_hex": "0x139f80",
+    "finding": "Noncanonical read address points to an invalid Node whose embedded Aabb was read."
+  },
+  "excluded_zero_scan": {
+    "record_ns": 1608799597703943881,
+    "header_ns": 301809280860,
+    "raw_points": 2400,
+    "accepted_points": 0,
+    "prefix_end_to_zero_scan_record_ns": 43324,
+    "audit_sha256": "e37e2eb2a6e4e39b8570485743969584333e6f715ef471d05989de53f9fc81d4"
+  },
+  "artifact_audit_sha256": "88c12a9c3bfb2e93f131bbc48081c3c3caa1d83dfa3eaa791bf5c074cefdb4db",
+  "boundaries": [
+    "The test covers repeatable byte equality before the empty scan and equality of the two successful full-window runs.",
+    "Two other runs of the before binary crashed. Both historical revisions use end()-1 for an empty cloud; the causal relationship to the downstream invalid child pointer is unresolved.",
+    "Independent input monitor hashes match the source; target-node ROS connection statistics cover partial intervals.",
+    "Saved PCDs are accumulated scan outputs. Internal per-query matches, exhaustive native map equivalence, controlled performance and truth accuracy remain open."
+  ]
+}
