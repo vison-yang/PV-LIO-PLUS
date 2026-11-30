@@ -143,6 +143,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 ### 阶段 5：iG-LIO 点面地图已接入，GICP 观测已完成设计
 
 - `ig_lio_plane` 保留每格 `N, S=Σp, Q=Σppᵀ` 充分统计和原生点保留规则，使用共享五点 float QR 点面观测。11 月 17 日完成 SOLID 记录的默认与 GM 短窗，以及默认权重 197.190 秒支持窗。11 月 30 日完成同窗口的 GM 长窗对照，输出 1959 帧。相对默认权重，轨迹位置差在录制起点后约 90.66 秒首次超过 10 m，末端为 27.14 m，两个运行均无观测拒绝。该差值是估计结果间的差异，精度需独立真值。 [历史构建](doc/workspace/evidence/IG_LIO_RESULTS.json) · [11 月 17 日短窗](doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json) · [11 月 30 日长窗](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+- 同节点、同长窗补测 GM `c=0.3 m`，1959 帧完整输出。相对默认权重，末端位置差为 4.44 m，逐帧位置差 RMS 为 14.74 m、峰值为 43.20 m。`c=0.1 m` 的对应 RMS 和峰值为 14.10 m、27.25 m。因此本次序列要结合全程差异和末端差异判断尺度敏感性，精度及逐配对成因仍待检查。 [GM 尺度对照](doc/workspace/evidence/IG_LIO_GM_SCALE_20261130.json)
 - 固定作者版本定义了三维残差、两侧协方差与完整 3×3 信息。作者 `CauchyLossFunction` 的实际计算是对 Mahalanobis 范数施加 Huber，并在 Hessian 中包含 `rho[2]`。拟议方案使用白化保留相关信息及梯度，首个实现采用 Huber IRLS，大残差区的径向曲率与作者更新有明确差异。源侧支持数、候选格序、状态 Jacobian 和验收条件见 [GICP 设计](doc/IG_LIO_GICP_DESIGN.md)。
 - 完成条件：点面地图更新、容量淘汰和查询通过 oracle；另行完成 GICP 数学设计与状态映射审查，合成退化/奇异协方差/Jacobian 测试通过，再做短序列；原生适配与白化近似分开记录。
 

@@ -42,7 +42,7 @@ q(r;c)=\left(\frac{c^2}{c^2+r^2}\right)^2,
 ## 验收与排期
 
 1. BIEVR、iG-LIO 与 iG-LIO+GM 当前集成变体已使用同一份 SOLID 逐点时标数据（回归记录 01）完成 30 秒短回归，并通过输入/输出完整性检查；按实际输入、配置和产物检查结论见[本轮记录](workspace/evidence/INTEGRATION_PROGRESS_20261117.json)。BIEVR 保留定向高度图、像素融合/重投影/LRU 与独立高度观测，不带入作者 LM/Ceres，也不转用旧快照构建证据。BIEVR/iG-LIO 默认权重又通过 197.190 秒支持窗，各 1959 帧；末尾两帧缺 IMU 支持而被裁出，见[长窗证据](workspace/evidence/MAP_ACCEPTANCE_20261117.json)。高度噪声标定、退化与精度仍待后续执行。
-2. `c=0.1 m` 的 GM 开关对照覆盖 `ikdtree`、`ivox`、`i_octree` 和 `ig_lio_plane`，每次短窗 287 帧。iG-LIO 的 1959 帧长窗末端与默认权重相差 27.14 m。需结合逐点权重、残差与独立参考定位差异。 [本轮验收](workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+2. `c=0.1 m` 的 GM 开关对照覆盖 `ikdtree`、`ivox`、`i_octree` 和 `ig_lio_plane`，每次短窗 287 帧。iG-LIO 的 1959 帧长窗另有 `c=0.1 m`、`c=0.3 m` 两档。相对默认权重，0.3 m 的末端位置差从 27.14 m 降至 4.44 m，逐帧 RMS 从 14.10 m 增至 14.74 m，峰值从 27.25 m 增至 43.20 m。逐点权重、残差与独立真值仍待补齐。 [短窗验收](workspace/evidence/INTEGRATION_PROGRESS_20261130.json) · [长窗尺度对照](workspace/evidence/IG_LIO_GM_SCALE_20261130.json)
 3. GenZ 的 C++ 合成用例使用真实 `boxplus` 核对 12 列 Jacobian，并覆盖混合二次型、梯度、信息块、退化、23 行门控和失败帧的滤波回滚及地图写入保护。Noetic 配置用例覆盖 launch/runner 参数加载、兼容组合与归档。 [设计与测试入口](GENZ_HYBRID_DESIGN.md)
 4. 自适应关联、更多场景、长序列和真值精度待后续验证。
 

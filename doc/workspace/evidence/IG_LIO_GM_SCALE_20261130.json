@@ -1,0 +1,118 @@
+{
+  "recorded_on": "2026-11-30",
+  "scope": "iG-LIO point-plane GM scale on one fixed IMU-supported window",
+  "build_reused": true,
+  "node_sha256": "ccad1442137974442ee06737f2d12f9436b999bc6a8c21da110377cd07e7fa1c",
+  "source_baseline": "acc32793e31026f75e96849f7f6764121e09ba89",
+  "input": {
+    "dataset": "record_01",
+    "duration_sec": 197.19,
+    "record_window_ns_inclusive": [
+      12614334000000,
+      12811524000000
+    ],
+    "bag_sha256": "0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694",
+    "input_counts_lidar_imu": [
+      1971,
+      39835
+    ],
+    "monitored_header_payload_sha256_lidar_imu": [
+      "2be197bb4803704a76db1c87f6617677dad8c19833ac3b712d3f1040eb8c5bd6",
+      "ac67cad15fe252f7a77662356188c4476284d954dce8c1fffc117c20f23857a6"
+    ],
+    "sensor_profile_sha256": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968",
+    "backend_profile_sha256": "cef993b2ef5e8da141de62e85e0a552e703ec325067f67a3ea261660df5037f7",
+    "replay_rate": 0.5
+  },
+  "runs": {
+    "backend_default": {
+      "gm_scale_m": null,
+      "summary_path": "/home/yxy/output/agent/pv_lio_plus_map_acceptance/20261117_round1/ig_lio_plane_supported_window/summary.json",
+      "summary_sha256": "61f43662d456ba26a9924721b265c2723ce7f57e1c775b24b26fb22d562878a3",
+      "archived_observation_profile_sha256": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+      "output_frames": 1959,
+      "effective_constraints_min_max": [
+        310,
+        2788
+      ],
+      "rejected_observations": 0,
+      "converged_frames": 274,
+      "path_length_m": 104.619012,
+      "final_position_m": [
+        -10.761311,
+        -6.60171,
+        -0.477287
+      ],
+      "trajectory_sha256": "4eecd7573998da66bba4c69c5af67828eb083249a3d628719dc60031f0265c5a",
+      "pcd_binary_xyz_points": 20371697
+    },
+    "gm_0p1": {
+      "gm_scale_m": 0.1,
+      "summary_path": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round1/ig_lio_plane_gm_supported_window/summary.json",
+      "summary_sha256": "cc0fb460e8edf42c3bf9002ad4afc7399e0c7ee51d94d28668ff6a4fe2de252a",
+      "archived_observation_profile_sha256": "89abcb6a0de29373a8f995967896228abb6e1b03927463d1412bd4eb57e07c60",
+      "output_frames": 1959,
+      "effective_constraints_min_max": [
+        306,
+        2796
+      ],
+      "rejected_observations": 0,
+      "converged_frames": 342,
+      "path_length_m": 125.976562,
+      "final_position_m": [
+        16.297141,
+        -4.494396,
+        -0.248672
+      ],
+      "trajectory_sha256": "77bd066506e4bc6511c6309cb7fa9381f0af197ff1df057eff98992571ecd1ca",
+      "pcd_binary_xyz_points": 20371697
+    },
+    "gm_0p3": {
+      "gm_scale_m": 0.3,
+      "summary_path": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round2/ig_lio_plane_gm_0p3_supported_window/summary.json",
+      "summary_sha256": "cf7a92cfe01f327c98c082979ff02a3660a2732d883aa12fe6d854e3a7f0936f",
+      "archived_observation_profile_sha256": "863d463eaefaa7ffaa7d57fa78835a1b8182629a33bc6a5dddb2a33c8510d1c5",
+      "output_frames": 1959,
+      "effective_constraints_min_max": [
+        307,
+        2789
+      ],
+      "rejected_observations": 0,
+      "converged_frames": 266,
+      "path_length_m": 173.275449,
+      "final_position_m": [
+        -6.435011,
+        -7.538375,
+        -0.202788
+      ],
+      "trajectory_sha256": "d5be0f0c0dcf57241d431dbc1bcafc0d7fd9549a29232cbfa8a9081ad29a9ca4",
+      "pcd_binary_xyz_points": 20371697
+    }
+  },
+  "position_difference_against_backend_default": {
+    "backend_default": {
+      "rms_m": 0.0,
+      "max_m": 0.0,
+      "final_m": 0.0,
+      "first_gt_1m_output_frame": null
+    },
+    "gm_0p1": {
+      "rms_m": 14.103557415,
+      "max_m": 27.248225066,
+      "final_m": 27.141349667,
+      "first_gt_1m_output_frame": 722
+    },
+    "gm_0p3": {
+      "rms_m": 14.742551155,
+      "max_m": 43.203218693,
+      "final_m": 4.435038073,
+      "first_gt_1m_output_frame": 765
+    }
+  },
+  "scope_notes": [
+    "The 0.3 m case supplements the previously archived backend_default and 0.1 m cases.",
+    "Each run matched the input header and payload hashes, reached natural selected-window EOF, drained the final supported frame and exited zero.",
+    "The new case has finite binary PCD XYZ and verified payload extent.",
+    "The compared quantities are same-timestamp estimates with the same input and initialized world frame. Independent truth and controlled performance were unavailable."
+  ]
+}
