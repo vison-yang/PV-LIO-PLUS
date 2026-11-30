@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-30",
+  "source_commit": "8953800b7fa16e55d9407c2acbca0369dce42931",
+  "production_commit": "dde05367ec154e3c4fc2f6d6c091e6f87ed23bdd",
+  "node_sha256": "9f2ea3586d871baf95f2ff9dd54e4f85abeed2193535a6daaa4795640801f046",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_genz/20261130_final_deskew_long1",
+  "comparison_sha256": "9c9807864ec9f4f25824035928225f3822745c237b52b1c4fe37e73808a722a5",
+  "input": {
+    "dataset": "record_01",
+    "record_window_ns_inclusive": [12614334000000, 12811524000000],
+    "rate": 0.5,
+    "lidar": 1971,
+    "imu": 39835,
+    "counts_and_payload_hashes_matched_each": true
+  },
+  "replay": {
+    "node_and_master_exit_codes_each": [0, 0],
+    "natural_eof_and_final_drain_each": true,
+    "output_frames_each": 1959,
+    "last_stamp_ns": 12811523812025,
+    "pcd_points_each": 20371697,
+    "all_pcd_xyz_finite": true,
+    "position_delta_m": {"rms": 2.205131500513798, "peak": 4.107072973752597, "last": 2.980561753469973, "peak_frame_one_based": 1638},
+    "profiles": {
+      "backend_default": {"summary_sha256": "0aa6bc8612efc128b23a12deb0f76e6a9be284a7d07c0e43499019ed2f1c3c2c", "effective_points_min_max": [327, 2855], "observation_rejected": 0},
+      "genz_hybrid": {"summary_sha256": "b2ee50d61785548dbef3b802727bbb6939004612eff871ce1bbe0d8cdcafc347", "effective_points_min_max": [333, 2892], "observation_rejected": 0}
+    }
+  },
+  "historical_default_zero_support": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_genz/20261130_sealed_long1/backend_default",
+    "node_sha256": "b4e826d01a8f3358d4003715de17e0126d60753e193d5e6d4ffb8bce70ea8d1b",
+    "frame": 669,
+    "stamp_sec": 12682.520818,
+    "former_reported_converged": true,
+    "former_reported_rejected": false,
+    "neighbor_frames_668_669_670": {
+      "effective_points": [1236, 0, 1164],
+      "map_size_native": [0, 165739, 165984],
+      "search_ms": [55.895990, 0.065863, 50.517534]
+    },
+    "warnings_at_simulated_sec_12682_525": 5,
+    "replay_frame_669_effective_points": 1231,
+    "static_findings": [
+      "KD_TREE::validnum() can return -1 while root rebuild holds its working mutex. The archived default MapManager search treats this as no tree; size clamps the value to zero.",
+      "The diagonal filter continued on invalid callbacks, then returned the prior convergence flag if the loop ended before the posterior covariance commit. Initially this flag was true.",
+      "The fewer-than-state-dimension branch used K_h and K_x without computing them. The final CSV count does not enumerate every iteration's row count."
+    ]
+  },
+  "boundaries": [
+    "The source-matched repeat includes the first-point deskew repair and predates the observation and query-gate candidate changes.",
+    "The historical log does not link warning lines or the native trylock result to individual iterations. Size and runtime evidence support asynchronous rebuild contention as a hypothesis.",
+    "Both trajectory deltas compare estimated positions. Per-class correspondences and independent truth were outside this replay."
+  ]
+}

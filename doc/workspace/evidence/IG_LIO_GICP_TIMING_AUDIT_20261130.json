@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "Offline alignment of the previous iG-LIO default/GICP 197.190-second replay",
+  "node_sha256": "ef4391678072106aa4532d435ed877879fce31c871ea3416f2e553c68d5e8da8",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_gicp_timing/20261130_round1",
+  "summary_sha256": "0cd5a68be75e1d853f95e670f0b048173d3348397b469a331860bcdb69c55c66",
+  "script_sha256": "fadf345da5e8fdbb51604b0a72d93c068b4d678a6995b316ddeb8f2caafb39e5",
+  "paired_frames": 1959,
+  "first_shared_preheat_frames": 20,
+  "position_delta_rms_m": 10.920244348085037,
+  "first_delta_over_0p1m": {"frame": 190, "stamp_sec": 12634.626905, "delta_m": 0.10218619265830402, "gicp_correspondences": 552},
+  "first_run_of_three_over_0p1m": {"frame": 249, "stamp_sec": 12640.508341, "delta_m": 0.11074537791709356, "gicp_correspondences": 273},
+  "peak": {"frame": 1750, "stamp_sec": 12790.623813, "delta_m": 18.650082421385328, "gicp_correspondences": 249},
+  "minimum_gicp_support": {"frame": 821, "stamp_sec": 12697.705354, "delta_m": 1.4032233291917582, "gicp_correspondences": 153},
+  "proposed_capture_windows_use_lidar_end_sec": {
+    "first_sustained_delta": [12640.358341, 12640.6583905],
+    "minimum_support": [12697.5567945, 12697.855348500001],
+    "peak_delta": [12790.4738095, 12790.7739125]
+  },
+  "boundaries": [
+    "Windows are midpoints between historical LiDAR frame tails and contain three frames each. The same input fixes the times even when a newer binary estimates a different trajectory.",
+    "Pair residuals, information spectra and independent truth are outside the aggregate timing archive. This audit did not replay or rebuild the node."
+  ]
+}

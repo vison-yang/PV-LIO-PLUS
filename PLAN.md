@@ -151,6 +151,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - `observation/model=ig_lio_gicp_irls` 在点面预热 20 帧后切换到三维观测，复用同一地图和 IKFoM。白化保留相关信息及梯度，Huber IRLS 在大残差区保留径向曲率。作者 `CauchyLossFunction` 实际计算 Huber，并在 Hessian 中使用 `rho[2]`。源侧支持数、候选格序及 Jacobian 见 [GICP 设计](doc/IG_LIO_GICP_DESIGN.md)。
 - GICP 合成测试覆盖原生格序、两侧退化、非对角协方差白化、真实 `boxplus` Jacobian、第四次迭代门限和 7/8 对应的保护边界。节点、四个 C++ 测试目标以及 CTest 5/5 通过。同一 30 秒窗口两组各输出 287 帧，前 20 帧保存位姿完全一致。GICP 激活的 267 帧有 237–954 对，零观测拒绝。 [短窗验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
 - 同一节点继续对照 197.190 秒 IMU 支持窗。输入为 1971 LiDAR、39835 IMU，两组各输出 1959 帧并正常退出。GICP 激活的 1939 帧有 153–1184 对，零观测拒绝。默认点面的轨迹和 PCD 与历史结果逐字节一致。两组同时间戳位置差 RMS 为 10.92 m、峰值为 18.65 m、末端为 18.48 m。独立真值和受控性能待验。 [长窗验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
+- 离线复核找到位置差首次超过 0.1 m 的第 190 帧，以及首次连续三帧超过 0.1 m 的第 249–251 帧。已按 LiDAR 帧尾为持续变化、最少对应数和最大位置差三个位置划定逐配对采集窗。旧归档的逐帧汇总用于定位采集范围。 [GICP 时序复核](doc/workspace/evidence/IG_LIO_GICP_TIMING_AUDIT_20261130.json)
 - 完成条件：点面地图更新、容量淘汰和查询通过 oracle；另行完成 GICP 数学设计与状态映射审查，合成退化/奇异协方差/Jacobian 测试通过，再做短序列；原生适配与白化近似分开记录。
 
 ### 阶段 6：BIEVR 短回归与支持长窗通过；Hybrid 等待语义输入
@@ -181,6 +182,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - 第一包已接入：默认关闭的 `observation/weight_model=geman_mcclure` 与米制固定尺度；仅四个已核准的共享点面分支可用，默认保留原后端路径。
 - 第二包已接入 `observation/model=genz_hybrid`。用 ikdtree 原生 KNN、邻域 PCA 和分类型对应构建点面 1 行、点点 3 行，通过公共 12 列右扰动映射和 IKFoM 更新。启动时限定 `ikdtree` 与 `weight_model=backend_default`，由混合观测单独计算信息。 [GenZ 适配设计](doc/GENZ_HYBRID_DESIGN.md)
 - 使用 `c16f538` 的同一节点完成 GenZ 与默认观测的 197.190 秒 SOLID 对照。两组各排空 1959 帧，GenZ 每帧 334–2892 个有效点，观测拒绝为零。估计轨迹位置差 RMS 1.432 m，峰值 2.636 m，末端 2.100 m。该轮先于首点重复补偿修复。 [GenZ 长窗验收](doc/workspace/evidence/GENZ_LONG_ACCEPTANCE_20261130.json)
+- 用包含首点修复的 `8953800` 源码对应节点复跑，两组仍各排空 1959 帧，估计位置差的 RMS、峰值和末端分别为 2.205、4.107、2.981 m。旧默认组第 669 帧末次观测为零却标为收敛，这次同帧有 1231 个有效点。源代码确认了滤波迭代结束和 ikd-tree 重建状态判定的缺陷，旧日志中的实际并发时序待复现。 [当前节点回放与零匹配复核](doc/workspace/evidence/GENZ_MAINLINE_REPLAY_20261130.json)
 - 未来的自适应匹配门限独立开关、独立统计状态和重置条件，不由权重选项隐式改变搜索。
 - 已覆盖兼容组合、真实 `boxplus` 逐列 Jacobian、二次型与信息块、退化边界、失败回滚与写图抑制、启动配置归档和固定输入回归。分类对应统计与独立精度仍待验证。 [合成与短窗验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
