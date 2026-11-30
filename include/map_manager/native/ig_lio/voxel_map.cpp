@@ -40,6 +40,14 @@ bool NeighborLess(const Neighbor &left, const Neighbor &right)
     return left.pointIndex_ < right.pointIndex_;
 }
 
+/** @brief 对保留一格余量的基准键应用原生邻格偏移。 */
+CellKey OffsetGridKey(const CellKey &baseKey, const CellKey &offset)
+{
+    return {static_cast<std::int32_t>(static_cast<std::int64_t>(baseKey[0]) + offset[0]),
+            static_cast<std::int32_t>(static_cast<std::int64_t>(baseKey[1]) + offset[1]),
+            static_cast<std::int32_t>(static_cast<std::int64_t>(baseKey[2]) + offset[2])};
+}
+
 /** @brief 将完整键转换为不依赖 signed overflow 的 legacy 顺序值。 */
 std::uint64_t LegacySignedValue(const CellKey &cellKey)
 {
@@ -187,9 +195,7 @@ bool VoxelMap::KNNByCondition(const Eigen::Vector3d &point, const std::size_t co
     NeighborList candidates;
     for (const auto &offset : queryOffsets_)
     {
-        const CellKey cellKey{static_cast<std::int32_t>(static_cast<std::int64_t>(baseKey[0]) + offset[0]),
-                              static_cast<std::int32_t>(static_cast<std::int64_t>(baseKey[1]) + offset[1]),
-                              static_cast<std::int32_t>(static_cast<std::int64_t>(baseKey[2]) + offset[2])};
+        const CellKey cellKey = OffsetGridKey(baseKey, offset);
         const auto grid = grids_.find(cellKey);
         if (grid == grids_.end()) continue;
 
@@ -214,6 +220,23 @@ bool VoxelMap::KNNByCondition(const Eigen::Vector3d &point, const std::size_t co
     candidates.resize(retainedCount);
     results = std::move(candidates);
     return !results.empty();
+}
+
+/** @brief 按原生邻格顺序传递统计副本；访问器返回 true 时结束搜索，不改变 LRU。 */
+bool VoxelMap::VisitGridCandidates(const Eigen::Vector3d &point, const GridCandidateVisitor &visitor) const
+{
+    CellKey baseKey{};
+    if (!TryGridKey(point, baseKey)) return false;
+
+    for (const CellKey &offset : queryOffsets_)
+    {
+        const CellKey cellKey = OffsetGridKey(baseKey, offset);
+        const auto found = grids_.find(cellKey);
+        if (found == grids_.end()) continue;
+        const Grid &grid = found->second;
+        if (visitor({cellKey, grid.count_, grid.centroid_, grid.sampleCovariance_, grid.outerSum_.trace()})) break;
+    }
+    return true;
 }
 
 /** @brief 返回活动统计格数量。 */
@@ -270,7 +293,7 @@ bool VoxelMap::GetGridStats(const CellKey &cellKey, GridStats &stats) const
 }
 
 /** @brief 以定义的 64-bit 混合函数哈希完整 int32 三元组。 */
-std::size_t VoxelMap::CellKeyHash::operator()(const CellKey &cellKey) const noexcept
+std::size_t CellKeyHash::operator()(const CellKey &cellKey) const noexcept
 {
     std::uint64_t hash = 0x9e3779b97f4a7c15ULL;
     for (const std::int32_t coordinate : cellKey)

@@ -11,6 +11,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import yaml
 
@@ -317,6 +318,44 @@ class MapConfigProfileTests(unittest.TestCase):
             actual = self.values(self.load(launch, common + (("observation", profile),)))
             self.assertEqual(actual["/observation/model"], model)
             self.assertEqual(actual["/observation/weight_model"], weight)
+
+    def test_gicp_profile_is_opt_in_and_runner_loads_its_archive(self):
+        profile = "ig_lio_gicp_irls"
+        backend = "ig_lio_plane"
+        expected = {"/observation/model": profile, "/observation/weight_model": "backend_default",
+                    "/observation/ig_gicp_preheat_frames": 20}
+        for wrapper in WRAPPERS:
+            launch = REPO_ROOT / "launch" / wrapper
+            args = (("backend", backend), ("rviz", "false"))
+            default = self.values(self.load(launch, args))
+            self.assertFalse(any(key in default for key in expected))
+            actual = self.values(self.load(launch, args + (("observation", profile),)))
+            self.assertEqual(actual["/mapping/map_type"], backend)
+            self.assertEqual({key: actual[key] for key in expected}, expected)
+
+        run = Path(self._temporary.name) / "gicp_run"
+        run.mkdir()
+        record = self._runner.observation_profile_metadata(profile, run)["observation_profile"]
+        archive = Path(record["archive"])
+        self.assertEqual(archive.read_bytes(), self._runner.observation_profile_path(profile).read_bytes())
+        self.assertEqual(record["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+        backend_config = self._runner.backend_preset_path(backend)
+        launch = self._runner.launch_text(self.dataset("solid"), backend, backend_config, archive)
+        self.assertLess(launch.index(str(backend_config)), launch.index(str(archive)))
+        actual = self.values(self.load_text("gicp_archive.launch", launch))
+        self.assert_mapping(actual, "solid", backend)
+        self.assertEqual({key: actual[key] for key in expected}, expected)
+
+        bag = run / "placeholder.bag"
+        bag.touch()  # CLI 在 dry-run 中只校验路径和实验组合。
+        dataset = {"name": "test", "bag": str(bag), "config": str(self.sensor_path("solid")),
+                   "lidar_type": "solid", "lidar_topic": "/lidar/data", "imu_topic": "/s316_imu"}
+        manifest = run / "manifest.json"
+        manifest.write_text(json.dumps({"datasets": [dataset]}), encoding="utf-8")
+        args = ["run_backend_tests.py", "--manifest", str(manifest), "--observation-profile", profile,
+                "--algorithms", "ikdtree", "--dry-run"]
+        with patch.object(sys, "argv", args), self.assertRaisesRegex(RuntimeError, "requires --algorithms ig_lio_plane"):
+            self._runner.main()
 
     def test_no_mapping_parameter_is_defined_in_both_sensor_and_backend_yaml(self):
         for sensor in SENSORS:

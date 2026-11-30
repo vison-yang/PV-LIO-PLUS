@@ -26,6 +26,10 @@ class MapManager;
 class HVoxObservationGroup;
 struct MapManagerConfig;
 struct MapPoint;
+namespace observation
+{
+class IgGicpObservation;
+}
 
 /**
  * @brief Owns one PV-LIO-PLUS mapping node and all mutable runtime state.
@@ -70,6 +74,7 @@ class Mapping
     void ObservationModelHVox(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModelBievr(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModelGenz(state_ikfom& state, esekfom::dyn_share_datastruct<double>& data);
+    void ObservationModelIgGicp(const state_ikfom& state, esekfom::dyn_share_datastruct<double>& data);
 
     // ---------------------- Geometry and conversion --------------------------
     void transformLidar2World(const state_ikfom& state, const PointCloudXYZI::Ptr& input_cloud,
@@ -112,6 +117,9 @@ class Mapping
     // --------------------------------- Map ------------------------------------
     std::unique_ptr<pv_lio_plus::MapManager> map_manager_;
     std::unique_ptr<HVoxObservationGroup> hvox_observations_;
+    std::unique_ptr<observation::IgGicpObservation> igGicpObservation_;
+    std::size_t igGicpMapInitScanCount_ = 0;  ///< 预热起点，排除建图前扫描和初始地图帧。
+    bool isIgGicpActive_ = false;            ///< 在预热结束后的第一帧固定切换。
     bool map_initialized_ = false;
     bool isObservationRejected_ = false;  ///< 新观测在任一迭代拒绝后，本帧恢复预测且不写地图。
 

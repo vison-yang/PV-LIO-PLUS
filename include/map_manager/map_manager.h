@@ -23,6 +23,7 @@
 #include <Eigen/Core>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -36,6 +37,7 @@ namespace lio { class VoxelMap; }
 namespace pv_lio_plus::i_octree_native { class Octree; }
 namespace pv_lio_plus::ig_lio_native
 {
+struct GridCandidate;
 class VoxelMap;
 }
 namespace pv_lio_plus::bievr_native
@@ -90,6 +92,9 @@ class MapManager
     bool FindBievrHeight(const V3D &pointWorld, observation::HeightSample &sample) const;
 
     bool FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neighbors) const;
+
+    bool VisitIgLioCandidates(const V3D &pointWorld,
+                              const std::function<bool(ig_lio_native::GridCandidate)> &visitor) const;
 
     void clear();
 

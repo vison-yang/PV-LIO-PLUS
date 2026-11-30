@@ -107,6 +107,7 @@ add_executable(pv_lio_plus_node
   src/imu_processing.cpp
   src/publish_subscribe.cpp
   src/observation/genz.cpp
+  src/observation/ig_lio_gicp.cpp
   ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
 add_dependencies(pv_lio_plus_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 target_link_libraries(pv_lio_plus_node pv_lio_plus_hvox_native pv_lio_plus_i_octree_native ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${PYTHON_LIBRARIES})
@@ -145,6 +146,13 @@ if(CATKIN_ENABLE_TESTING)
   catkin_add_gtest(pv_lio_plus_hvox_observation_tests tests/hvox_observation_tests.cpp)
   catkin_add_gtest(pv_lio_plus_i_octree_tests tests/i_octree_tests.cpp ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
   catkin_add_gtest(pv_lio_plus_ig_lio_tests tests/ig_lio_tests.cpp ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
+  catkin_add_gtest(pv_lio_plus_ig_lio_gicp_tests tests/ig_lio_gicp_tests.cpp
+    src/observation/ig_lio_gicp.cpp include/map_manager/native/ig_lio/voxel_map.cpp)
+  if(TARGET pv_lio_plus_ig_lio_gicp_tests)
+    target_include_directories(pv_lio_plus_ig_lio_gicp_tests BEFORE PRIVATE ${PV_LIO_PLUS_EIGEN_INCLUDE_DIRS})
+    target_compile_options(pv_lio_plus_ig_lio_gicp_tests PRIVATE -UNDEBUG -UEIGEN_NO_DEBUG)
+    target_link_libraries(pv_lio_plus_ig_lio_gicp_tests ${catkin_LIBRARIES} ${PCL_LIBRARIES})
+  endif()
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/i_octree_numeric_oracle_tests.cpp)
     catkin_add_gtest(pv_lio_plus_i_octree_numeric_oracle_tests tests/i_octree_numeric_oracle_tests.cpp)
     if(TARGET pv_lio_plus_i_octree_numeric_oracle_tests)

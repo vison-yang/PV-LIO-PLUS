@@ -1,0 +1,4 @@
+observation:
+  model: ig_lio_gicp_irls
+  weight_model: backend_default
+  ig_gicp_preheat_frames: 20

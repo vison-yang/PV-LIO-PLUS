@@ -262,6 +262,13 @@ bool MapManager::FindBievrHeight(const V3D &pointWorld, observation::HeightSampl
     return bievr_ && backend_bievr::Sample(*bievr_, config_, pointWorld, sample);
 }
 
+/** @brief 通过既有 iG 地图查询统计副本，观测期间的查询不会写图。 */
+bool MapManager::VisitIgLioCandidates(const V3D &pointWorld, const ig_lio_native::GridCandidateVisitor &visitor) const
+{
+    if (config_.type != MapType::IGLIOPlane) throw std::logic_error("grid statistics query requires ig_lio_plane");
+    return igLio_ && igLio_->VisitGridCandidates(pointWorld, visitor);
+}
+
 /** @brief 原生 KNN 候选按严格米制半径筛选，首个结果为最近点；false 表示查询数值无效。 */
 bool MapManager::FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neighbors) const
 {

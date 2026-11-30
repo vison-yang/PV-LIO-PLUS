@@ -88,6 +88,8 @@ class Config
     bool isGenzHybrid_                  = false;  ///< 显式选择 GenZ 混合观测。
     double genzScaleM_                  = 0.1;    ///< 固定鲁棒尺度，单位米。
     double genzSigmaM_                  = 0.1;    ///< 测量标准差，单位米。
+    bool isIgGicpIrls_                  = false;  ///< 只在显式选择时启用 iG-LIO GICP。
+    int igGicpPreheatFrames_             = 20;     ///< 地图初始化后使用点面的更新帧数。
 
     // --------------------------------- Noise ----------------------------------
     double ranging_cov_ = 0.0;

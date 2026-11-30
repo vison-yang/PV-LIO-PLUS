@@ -14,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <list>
 #include <unordered_map>
 #include <vector>
@@ -21,6 +22,12 @@
 namespace pv_lio_plus::ig_lio_native
 {
 using CellKey = std::array<std::int32_t, 3>;
+
+/** @brief 完整三元组的哈希器；哈希碰撞仍由 CellKey 相等判断区分。 */
+struct CellKeyHash
+{
+    std::size_t operator()(const CellKey &cellKey) const noexcept;
+};
 
 /** @brief 原生地图配置；搜索模式沿用上游的 1/7/19/26 命名。 */
 struct Config
@@ -63,6 +70,20 @@ struct GridStats
 
 using GridStatsList = std::vector<GridStats, Eigen::aligned_allocator<GridStats>>;
 
+/** @brief 观测按值读取的目标格统计；二阶矩迹用于估计舍入误差。 */
+struct GridCandidate
+{
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+    CellKey cellKey_{};
+    std::size_t count_;
+    Eigen::Vector3d centroid_;
+    Eigen::Matrix3d sampleCovariance_;
+    double squaredNormSum_;  ///< tr(Q)=Σ‖p‖²，单位 m²。
+};
+
+using GridCandidateVisitor = std::function<bool(GridCandidate)>;
+
 /**
  * @brief 维护 iG-LIO 的格统计、XYZ 留存、邻域查询和原生 LRU。
  *
@@ -82,6 +103,8 @@ class VoxelMap
     bool AddCloud(const std::vector<Eigen::Vector3d> &points);
 
     bool KNNByCondition(const Eigen::Vector3d &point, std::size_t count, double range, NeighborList &results) const;
+
+    bool VisitGridCandidates(const Eigen::Vector3d &point, const GridCandidateVisitor &visitor) const;
 
     std::size_t Size() const;
 
@@ -120,12 +143,6 @@ class VoxelMap
         bool isValid_                            = false;
         std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>> retainedPoints_;
         std::list<CellKey>::iterator lruPosition_;
-    };
-
-    /** @brief 完整三元组的哈希器；哈希碰撞仍由 CellKey 相等判断区分。 */
-    struct CellKeyHash
-    {
-        std::size_t operator()(const CellKey &cellKey) const noexcept;
     };
 
     using GridMap = std::unordered_map<CellKey, Grid, CellKeyHash>;

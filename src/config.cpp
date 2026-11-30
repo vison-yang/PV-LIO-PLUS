@@ -173,12 +173,17 @@ bool Config::Load(ros::NodeHandle& nh)
     nh.param<double>("observation/gm_scale_m", gmScaleM_, 0.1);
     nh.param<double>("observation/genz_scale_m", genzScaleM_, 0.1);
     nh.param<double>("observation/genz_sigma_m", genzSigmaM_, 0.1);
+    nh.param<int>("observation/ig_gicp_preheat_frames", igGicpPreheatFrames_, 20);
+    isIgGicpIrls_ = observationModel == "ig_lio_gicp_irls";
     try
     {
         const auto* backend = MapTypeName(map_manager_config_->type);
         observation::ValidateObservationModelConfig(observationModel, backend, observationWeightModel_, genzScaleM_,
                                                     genzSigmaM_);
         observation::ValidateWeightConfig(observationWeightModel_, backend, gmScaleM_);
+        if (isIgGicpIrls_)
+            observation::ValidateIgGicpConfig(igGicpPreheatFrames_, num_max_iterations_, filter_size_surf_min_,
+                                              map_manager_config_->igResolution_);
     } catch (const std::invalid_argument& error)
     {
         ROS_FATAL("Invalid observation configuration: %s", error.what());

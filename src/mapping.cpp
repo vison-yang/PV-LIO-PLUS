@@ -88,6 +88,7 @@
 #include "map_manager/point_plane_jacobian.h"
 #include "map_manager/r_voxelmap_observation.h"
 #include "observation/genz.h"
+#include "observation/ig_lio_gicp.h"
 #include "observation/measurement.h"
 #include "observation/update_guard.h"
 #include "preprocess.h"
@@ -1018,10 +1019,37 @@ void Mapping::ObservationModelGenz(state_ikfom& s, esekfom::dyn_share_datastruct
     res_mean_last_         = total_residual_ / effective_feature_num_;
 }
 
+/** @brief 把三维白化对应组装为 IKFoM 对角信息行，失败交给公共帧级回滚。 */
+void Mapping::ObservationModelIgGicp(const state_ikfom& s, esekfom::dyn_share_datastruct<double>& data)
+{
+    Eigen::Isometry3d worldFromImu = Eigen::Isometry3d::Identity();
+    worldFromImu.linear() = s.rot.toRotationMatrix();
+    worldFromImu.translation() = s.pos;
+    Eigen::Isometry3d imuFromLidar = Eigen::Isometry3d::Identity();
+    imuFromLidar.linear() = s.offset_R_L_I.toRotationMatrix();
+    imuFromLidar.translation() = s.offset_T_L_I;
+
+    const auto start = TimingClock::now();
+    observation::IgGicpRows rows;
+    data.valid = igGicpObservation_->Evaluate(
+        worldFromImu, imuFromLidar, config_.extrinsic_est_en_,
+        [this](const V3D& point, const ig_lio_native::GridCandidateVisitor& visitor) {
+            return map_manager_->VisitIgLioCandidates(point, visitor);
+        },
+        state_ikfom::DOF, rows);
+    search_time_ += ElapsedMilliseconds(start);
+    effective_feature_num_ = static_cast<int>(igGicpObservation_->Diagnostics().cntCorrespondences_);
+    if (!data.valid) return;
+
+    data.h_x = std::move(rows.jacobian_);
+    data.h = std::move(rows.innovation_);
+    data.R = std::move(rows.information_);
+}
+
 /** @brief 统一保护适用范围，供线性化校验、帧回滚和时序日志使用。 */
 bool Mapping::UsesObservationGuard() const
 {
-    return config_.isGenzHybrid_ || config_.map_manager_config().type == MapType::BIEVR ||
+    return isIgGicpActive_ || config_.isGenzHybrid_ || config_.map_manager_config().type == MapType::BIEVR ||
            config_.observationWeightModel_ == "geman_mcclure";
 }
 
@@ -1034,7 +1062,11 @@ void Mapping::ObservationModel(state_ikfom& s, esekfom::dyn_share_datastruct<dou
         ekfom_data.valid = false;
         return;
     }
-    if (config_.isGenzHybrid_)
+    if (isIgGicpActive_)
+    {
+        ObservationModelIgGicp(s, ekfom_data);
+    }
+    else if (config_.isGenzHybrid_)
     {
         ObservationModelGenz(s, ekfom_data);
     }
@@ -1145,6 +1177,7 @@ void Mapping::InitializeMap()
               << ": " << map_build_time_ms << " ms\n";
 
     map_initialized_ = true;
+    if (igGicpObservation_) igGicpMapInitScanCount_ = scan_total_count_;
 }
 
 /** @brief Inserts the current scan into the selected local-map backend. */
@@ -1263,8 +1296,13 @@ void Mapping::OpenTimingLog()
 
     timing_output_ << "frame,stamp_sec,elapsed_sec,converged,pos_x_m,pos_y_m,pos_z_m,quat_w,quat_x,quat_y,quat_z,"
                    << "search_ms,search_avg_ms,ikf_update_ms,ikf_update_avg_ms,map_update_ms,map_update_avg_ms,"
-                   << "total_ms,total_avg_ms,effective_points,map_size_native,observation_rejected,map_revision\n";
-    timing_output_ << std::fixed << std::setprecision(6);
+                   << "total_ms,total_avg_ms,effective_points,map_size_native,observation_rejected,map_revision";
+    if (igGicpObservation_)
+    {
+        timing_output_ << ",gicp_active,observation_rows,gicp_callbacks,gicp_source_insufficient,gicp_source_invalid,"
+                       << "gicp_target_insufficient,gicp_target_invalid,gicp_numeric_rejected,gicp_gate_rejected";
+    }
+    timing_output_ << '\n' << std::fixed << std::setprecision(6);
     ROS_INFO("Per-frame timing log: %s", timing_output_path_.c_str());
 }
 
@@ -1294,7 +1332,17 @@ void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
                    << avg_eseikf_time_ << ',' << update_time_ << ',' << avg_update_time_ << ',' << total_time_ << ','
                    << avg_total_time_ << ',' << effective_feature_num_ << ',' << map_manager_->size() << ','
                    << static_cast<int>(UsesObservationGuard() && isObservationRejected_) << ','
-                   << map_manager_->revision() << '\n';
+                   << map_manager_->revision();
+    if (igGicpObservation_)
+    {
+        const auto& diagnostics = igGicpObservation_->Diagnostics();
+        const auto cntRows = isIgGicpActive_ ? 3 * diagnostics.cntCorrespondences_ : effective_feature_num_;
+        timing_output_ << ',' << static_cast<int>(isIgGicpActive_) << ',' << cntRows << ',' << diagnostics.cntCallbacks_
+                       << ',' << diagnostics.cntSourceInsufficient_ << ',' << diagnostics.cntSourceInvalid_
+                       << ',' << diagnostics.cntTargetInsufficient_ << ',' << diagnostics.cntTargetInvalid_
+                       << ',' << diagnostics.cntNumericRejected_ << ',' << diagnostics.cntGateRejected_;
+    }
+    timing_output_ << '\n';
 }
 
 /** @brief Closes the optional timing log once the single-threaded mapping loop stops. */
@@ -1338,6 +1386,7 @@ int Mapping::Run()
         hvox_observations_ = std::make_unique<HVoxObservationGroup>();
     else
         hvox_observations_.reset();
+    if (config_.isIgGicpIrls_) igGicpObservation_ = std::make_unique<observation::IgGicpObservation>();
     OpenTimingLog();
 
     down_size_filter_surf_.setLeafSize(config_.filter_size_surf_min_, config_.filter_size_surf_min_,
@@ -1412,7 +1461,14 @@ int Mapping::Run()
                 var_down_lidar_.push_back(calc_lidar_cov_for_backend(V3D(pt.x, pt.y, pt.z)));
             }
 
-            if (feats_down_size_ < 5)
+            if (igGicpObservation_ && !isIgGicpActive_ && map_initialized_ &&
+                scan_total_count_ - igGicpMapInitScanCount_ >= static_cast<std::size_t>(config_.igGicpPreheatFrames_))
+            {
+                isIgGicpActive_ = true;
+                ROS_INFO("iG-LIO GICP enabled at update frame %zu after %d point-plane frames", scan_total_count_ + 1,
+                         config_.igGicpPreheatFrames_);
+            }
+            if (feats_down_size_ < 5 && !isIgGicpActive_)
             {
                 ROS_WARN("No point, skip this scan!\n");
                 continue;
@@ -1422,6 +1478,14 @@ int Mapping::Run()
             if (hvox_observations_) hvox_observations_->BeginFrame();
             search_time_     = 0.;
             const auto t2 = TimingClock::now();
+            if (isIgGicpActive_)
+            {
+                // 源形状只在帧首生成，并与排序后的注册点索引对齐。
+                igGicpObservation_->BeginFrame(*feats_undistort_, *feats_undistort_down_,
+                                               down_size_filter_surf_.getLeafSize()[0],
+                                               config_.map_manager_config().igResolution_);
+                search_time_ = ElapsedMilliseconds(t2);
+            }
             const bool usesGuard = UsesObservationGuard();
             bool bConverged;
             if (usesGuard)
