@@ -159,7 +159,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 
 2026-11-17 已只读重查[作者 main](https://github.com/Ji1Xingyu/lio_gvm/tree/c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e)和未截断的递归文件树，仍为 `c80c968e`，没有 `include/` 或定制 `fast_vgicp.hpp`；没有改动本地上游 checkout。复核见[源码缺口记录](doc/workspace/evidence/LIO_GVM_SOURCE_RECHECK_20261117.json)。
 
-2026-11-30 再次查询作者 `main`，提交和 32 项递归树与上轮一致，所需定制头仍缺失。 [作者分支](https://api.github.com/repos/Ji1Xingyu/lio_gvm/branches/main) [递归文件树](https://api.github.com/repos/Ji1Xingyu/lio_gvm/git/trees/main?recursive=1)
+2026-11-30 再次查询作者 `main`，提交和 32 项递归树与上轮一致。远端仅公布 `main`，未公布 tag 或 GitHub Release。在 `main` 可达的 20 个提交中，逐个检查 Fast-VGICP、IKFoM 封装和 ikd-Tree 的关键头路径，均缺失。作者源码完整性仍是阶段 7 的实施前置条件。 [作者提交历史](https://github.com/Ji1Xingyu/lio_gvm/commits/main) · [源码缺口复核](doc/workspace/evidence/LIO_GVM_SOURCE_HISTORY_20261130.json)
 
 - 先要求作者发布树包含编译所需的 Fast-VGICP、IKFoM 和地图定义；核对新提交与缺失接口的完整性，固定作者版本。
 - 之后才设计 Gaussian 匹配、残差、Jacobian、协方差/信息和退化处理；不得先将其降成点面残差以绕过源码缺口。

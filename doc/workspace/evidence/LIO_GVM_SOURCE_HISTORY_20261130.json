@@ -1,0 +1,55 @@
+{
+  "recorded_on": "2026-11-30",
+  "repository": "https://github.com/Ji1Xingyu/lio_gvm",
+  "public_heads": {
+    "refs/heads/main": "c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e"
+  },
+  "public_tags": [],
+  "github_releases": [],
+  "main_commits_checked": 20,
+  "commits": [
+    "c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e",
+    "aaec03339851bbc845f4a86fef21c4e70ddb049b",
+    "9c50297e5ad1253eac14acc5f6aebf948b0a84fe",
+    "c34a2f98ba46f11d4bc0c772fd76fc5d028d7038",
+    "5154904ffdf546201eb2a2b7b17c73967294e567",
+    "3a20cd61c99fd6d6e3b7866ffca48f109f63bc3b",
+    "e87ca17ef8d40a1e6452274627fda7192af33ef5",
+    "e24bc021a96e426b5da262364a8e9a8f20abe4ac",
+    "cd663ff41203ae523ac14ddc4fd60e1aba86b433",
+    "3896f8b7c04543ce5fa7abee3e6d50dd951935d1",
+    "a49cf347e4767ae6e1144e9d13bf58072a20e3c8",
+    "67188ca7fb479e48af7a035c997882a2028baaa7",
+    "53b2aa25f099853238487df4d632b2559f28aeff",
+    "d1aa0a241ccaab496f2b2ee3f0be6c07d23d1d08",
+    "e8de1d014b42a91769f184eeafe8b356fabe922d",
+    "1e4f202a5f1d6a3bfb11c04765bf34f2e0b038a3",
+    "8c34c72b16936b6b790a9c047be71459f3594b54",
+    "cdff83b5a4bb96dc647ac01a6e1378a2931ed19f",
+    "0737d3418424fa2afc645402c0ff455fd1a30e9f",
+    "eb2097f901a69f667a3e6943b73a5a85ebb39244"
+  ],
+  "required_paths_checked_per_commit": [
+    "include/fast_vgicp/fast_vgicp.hpp",
+    "src/fast_vgicp/fast_vgicp.hpp",
+    "include/use-ikfom.hpp",
+    "src/use-ikfom.hpp",
+    "include/ikd-Tree/ikd_Tree.h"
+  ],
+  "result_for_each_path": "GitHub file-by-ref request returned HTTP 404 for all listed paths at all 20 commits.",
+  "also_required_by_local_build": [
+    "include/ikd-Tree/ikd_Tree.cpp",
+    "fast_vgicp/impl/fast_vgicp_impl.hpp",
+    "common_lib.h",
+    "so3_math.h"
+  ],
+  "local_checkout": "upstream/LIO-GVM",
+  "local_is_shallow": true,
+  "git_remote_refs_checked_with": "git ls-remote --heads --tags",
+  "official_queries": {
+    "commits": "https://api.github.com/repos/Ji1Xingyu/lio_gvm/commits?sha=main&per_page=100",
+    "releases": "https://api.github.com/repos/Ji1Xingyu/lio_gvm/releases?per_page=100",
+    "readme": "https://github.com/Ji1Xingyu/lio_gvm/blob/c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e/README.md"
+  },
+  "conclusion": "The checked author refs and complete reachable main history do not provide the required project headers. Stage 7 remains blocked on author-source completeness."
+}
