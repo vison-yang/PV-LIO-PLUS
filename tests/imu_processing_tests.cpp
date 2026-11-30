@@ -84,16 +84,14 @@ void CheckPropagationAcrossEmptyScan(bool isReusingOutput)
 
     // 首个区间同时取决于空帧最后一条 IMU 和已传播到的雷达帧尾。
     MeasureGroup next = MakeGroup(empty.lidar_end_time, startTime + 1.0);
-    PointType frameStart = point;
-    frameStart.curvature = 0.0F;
-    next.lidar->push_back(frameStart);
+    // 唯一的点在第二个 IMU 区间，处理后不能被更早的区间再次补偿。
     next.lidar->push_back(point);
     next.imu = {MakeImu(startTime + 0.875, 4.0), MakeImu(next.lidar_end_time, 4.0)};
     imuProcess.Process(next, filter, output);
     ExpectYaw(filter, 1.8125);  // 0.9375 + 3×0.125 + 4×0.125。
-    ASSERT_EQ(output->size(), 2u);
-    EXPECT_NEAR(output->points.back().x, 2.0 * std::cos(0.25), 1e-6);
-    EXPECT_NEAR(output->points.back().y, -2.0 * std::sin(0.25), 1e-6);
+    ASSERT_EQ(output->size(), 1u);
+    EXPECT_NEAR(output->points.front().x, 2.0 * std::cos(0.25), 1e-6);
+    EXPECT_NEAR(output->points.front().y, -2.0 * std::sin(0.25), 1e-6);
 }
 
 TEST(ImuProcessTest, EmptyScanClearsReusedOutputAndContinuesPropagation)

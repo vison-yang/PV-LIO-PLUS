@@ -286,7 +286,11 @@ void ImuProcess::UndistortPcl(const MeasureGroup& meas, esekfom::esekf<state_ikf
             it_pcl->y = P_compensate(1);
             it_pcl->z = P_compensate(2);
 
-            if (it_pcl == pcl_out.points.begin()) break;
+            if (it_pcl == pcl_out.points.begin())
+            {
+                // 首点已完成补偿，更早的 IMU 段不能再次变换该点。
+                return;
+            }
         }
     }
 }
