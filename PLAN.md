@@ -13,12 +13,12 @@
 | 阶段 1–2：原有六后端、R-VoxelMap、hVox | 已接入，契约/观测与独立历史记录齐全 | 各自已有短/长回归；当前配置拆分后的默认值不自动继承旧回归效果。 |
 | 阶段 3：i-Octree 原生地图 | 已接入并完成隔离数值检查 | 原实现已有短/长回归；拆分 adapter 的当前运行证据独立记录于阶段 4。 |
 | 阶段 4：MapManager 拆分试点 | i-Octree 非拥有 adapter 已实现并通过构建和合成测试 | 历史空帧前缀两侧各两轮，701 帧逐位一致。完整窗有一致的成功对照和两次旧节点崩溃。小窗口匹配及受控性能待查。 |
-| 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 支持默认点面及可选 `ig_lio_gicp_irls` | GICP 合成测试与同节点 30 秒对照通过。长窗及独立精度待验。 |
+| 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 支持默认点面及可选 `ig_lio_gicp_irls` | GICP 合成测试及同节点 30 秒、197.190 秒回放通过。长窗估计轨迹末端相差 18.48 m，独立精度与噪声标定待验。 |
 | 阶段 6：BIEVR / Hybrid | `bievr` 高度图变体已接入；Hybrid 等待输入 | BIEVR 完成原记录短窗、197.190 秒支持窗及第二条 X3 建图序列短窗。两档高度噪声尺度回放完整，标定与精度待验。Hybrid 等待真实逐点语义和类别策略。 |
 | 阶段 7–8：LIO-GVM 与论文储备 | LIO-GVM 缺作者定制头；论文储备未进入实施 | 前置条件满足前不增加 selector。 |
 | 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 固定输入短窗对照。GenZ 验收见本轮记录，自适应关联待做。 |
 
-第一类剩余重点是查明 i-Octree 小窗口下的观测几何变化和完整 Avia 窗崩溃、用参考几何标定 BIEVR 高度噪声，以及完成 iG-LIO GICP 长窗与精度验收。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类按固定输入回归结果验收各观测组件，自适应关联另行实施。
+第一类剩余重点是查明 i-Octree 小窗口下的观测几何变化和完整 Avia 窗崩溃，用参考几何标定 BIEVR 高度噪声，以及采集 iG-LIO GICP 的逐配对残差、信息谱和独立精度证据。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类按固定输入回归结果验收各观测组件，自适应关联另行实施。
 
 11 月 17 日的 i-Octree adapter 30 秒回归与 BIEVR、iG-LIO 点面变体 197.190 秒 IMU 支持窗回归保留各自的输入、源码和二进制身份。 [地图专项与长窗验收](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)
 
@@ -135,7 +135,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 
 ### 阶段 4：地图管理职责评估与 BIEVR 共同滤波设计
 
-- i-Octree 主线验收后，先评估 `src/map_manager/map_manager.cpp` 中 `MapManager` 类及各后端职责的拆分，明确统一门面、后端状态、原生实现所有权和 ODR 边界；头文件整理只是辅助。[类职责评估及分阶段方案](doc/MAP_MANAGER_REFACTOR_PLAN.md)已完成；2026-11-16 在当前 `lio_map_ws` 实施首个 i-Octree 非拥有 adapter 试点，抽出公共类型/配置及点面拟合，保留门面的状态所有权和更新顺序，并补五项黑盒契约用例。11-16 该轮节点及七个测试目标增量构建、`ldd -r`、CTest 7/7（54 用例，ASan 关闭）通过，详见[本轮结果](doc/workspace/evidence/MAP_MANAGER_ADAPTER_RESULTS.json)；11-16 该轮当时未执行回放；后续当前节点的 i-Octree 30 秒专项回归已通过，见[专项记录](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)。逐位数值或性能 A/B 仍待，不宣称已解决其余原生头的 ODR/静态状态问题。
+- i-Octree 主线验收后，先评估 `src/map_manager/map_manager.cpp` 中 `MapManager` 类及各后端职责的拆分，明确统一门面、后端状态、原生实现所有权和 ODR 边界；头文件整理只是辅助。[类职责评估及分阶段方案](doc/MAP_MANAGER_REFACTOR_PLAN.md)已完成；2026-11-16 在当前 `lio_map_ws` 实施首个 i-Octree 非拥有 adapter 试点，抽出公共类型/配置及点面拟合，保留门面的状态所有权和更新顺序，并补五项黑盒契约用例。11-16 该轮节点及七个测试目标增量构建、`ldd -r`、CTest 7/7（54 用例，ASan 关闭）通过，详见[本轮结果](doc/workspace/evidence/MAP_MANAGER_ADAPTER_RESULTS.json)；11-16 该轮当时未执行回放；后续当前节点的 i-Octree 30 秒专项回归已通过，见[专项记录](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)。其余原生头的 ODR、静态状态和受控性能待验。
 - BIEVR 的初始设计形成于 2026-11-15；首版已按当前作者快照 `2306022e` 实施定向高度图和公共 IKFoM bilinear 观测。历史草稿、当前差异和限制见[设计与实施记录](doc/BIEVR_IKFOM_PORT.md)；不把该适配称为作者 LM/Ceres 系统复现。
 - 当前已完成职责拆分评估、BIEVR 源契约/数学审查、首包接入及合成 oracle；11-17 SOLID 回归记录 01 短回归通过。197.190 秒支持窗回归也已通过；高度噪声标定、退化效果、更多独立序列和采样扩展仍待验，不把初始设计稿的旧前置列表当作当前实施状态。i-Octree adapter 的当前节点专项短回归现已独立通过；拆分前后数值等价与性能不由该运行完整性检查替代。
 - 11 月 30 日用同一节点、30 秒记录窗和标定检查 i-Octree 局部窗口。关闭窗口时轨迹和 PCD 与同节点历史记录逐字节相同。8 m 和 20 m 窗口裁剪后产生明显轨迹差异，30 m 的保存位姿一致。 [局部窗口试验](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
@@ -147,6 +147,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - 同节点、同长窗补测 GM `c=0.3 m`，1959 帧完整输出。相对默认权重，末端位置差为 4.44 m，逐帧位置差 RMS 为 14.74 m、峰值为 43.20 m。`c=0.1 m` 的对应 RMS 和峰值为 14.10 m、27.25 m。因此本次序列要结合全程差异和末端差异判断尺度敏感性，精度及逐配对成因仍待检查。 [GM 尺度对照](doc/workspace/evidence/IG_LIO_GM_SCALE_20261130.json)
 - `observation/model=ig_lio_gicp_irls` 在点面预热 20 帧后切换到三维观测，复用同一地图和 IKFoM。白化保留相关信息及梯度，Huber IRLS 在大残差区保留径向曲率。作者 `CauchyLossFunction` 实际计算 Huber，并在 Hessian 中使用 `rho[2]`。源侧支持数、候选格序及 Jacobian 见 [GICP 设计](doc/IG_LIO_GICP_DESIGN.md)。
 - GICP 合成测试覆盖原生格序、两侧退化、非对角协方差白化、真实 `boxplus` Jacobian、第四次迭代门限和 7/8 对应的保护边界。节点、四个 C++ 测试目标以及 CTest 5/5 通过。同一 30 秒窗口两组各输出 287 帧，前 20 帧保存位姿完全一致。GICP 激活的 267 帧有 237–954 对，零观测拒绝。 [短窗验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
+- 同一节点继续对照 197.190 秒 IMU 支持窗。输入为 1971 LiDAR、39835 IMU，两组各输出 1959 帧并正常退出。GICP 激活的 1939 帧有 153–1184 对，零观测拒绝。默认点面的轨迹和 PCD 与历史结果逐字节一致。两组同时间戳位置差 RMS 为 10.92 m、峰值为 18.65 m、末端为 18.48 m。独立真值和受控性能待验。 [长窗验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
 - 完成条件：点面地图更新、容量淘汰和查询通过 oracle；另行完成 GICP 数学设计与状态映射审查，合成退化/奇异协方差/Jacobian 测试通过，再做短序列；原生适配与白化近似分开记录。
 
 ### 阶段 6：BIEVR 短回归与支持长窗通过；Hybrid 等待语义输入

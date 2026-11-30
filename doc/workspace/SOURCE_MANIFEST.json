@@ -36,7 +36,7 @@
         "method": "Safety-focused local reimplementation based on the pinned upstream voxel-map source; not a byte-for-byte copy of the complete author package.",
         "selector": "ig_lio_plane",
         "observation": "Shared five-point float-QR scalar point-to-plane by default, with opt-in three-dimensional GICP Huber IRLS on the shared IKFoM.",
-        "status": "Point-plane short and IMU-supported long windows passed. The GICP adaptation passed CTest 5/5 and paired 30-second replay. Author estimator equivalence and calibrated accuracy remain open.",
+        "status": "Point-plane and GICP passed paired 30-second and 197.190-second IMU-supported replay. The GICP increment passed CTest 5/5. Author estimator equivalence and calibrated accuracy remain open.",
         "gicp_validation_record": "doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json",
         "validation_record": "doc/workspace/evidence/IG_LIO_RESULTS.json",
         "runtime_validation_record": "doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json",

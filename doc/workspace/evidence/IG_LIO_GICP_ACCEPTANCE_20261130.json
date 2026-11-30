@@ -131,5 +131,113 @@
     "Opt-in observation uses the existing iG-LIO map and shared IKFoM. Fixed 20-frame point-plane preheat.",
     "Geometry weights and gate are fixed experiment values; independent ground truth, calibrated covariance and controlled performance are open.",
     "Runtime diagnostics expose row and rejection counts; residual quantiles, information spectrum and spatial coverage were not instrumented."
-  ]
+  ],
+  "long_window": {
+    "dataset": "record_01",
+    "bag_sha256": "0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694",
+    "record_window_ns_inclusive": [
+      12614334000000,
+      12811524000000
+    ],
+    "interval_sec": 197.19,
+    "tail_lidar_frames_excluded_for_imu_support": 2,
+    "rate": 0.5,
+    "node_sha256": "ef4391678072106aa4532d435ed877879fce31c871ea3416f2e553c68d5e8da8",
+    "independent_ros_masters": true,
+    "input_topics": {
+      "/lidar/data": {
+        "count": 1971,
+        "header_payload_sha256": "2be197bb4803704a76db1c87f6617677dad8c19833ac3b712d3f1040eb8c5bd6"
+      },
+      "/s316_imu": {
+        "count": 39835,
+        "header_payload_sha256": "ac67cad15fe252f7a77662356188c4476284d954dce8c1fffc117c20f23857a6"
+      }
+    },
+    "sensor_profile_sha256": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968",
+    "map_profile_sha256": "cef993b2ef5e8da141de62e85e0a552e703ec325067f67a3ea261660df5037f7",
+    "cases": {
+      "backend_default": {
+        "summary": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round2/gicp_long_backend_default/summary.json",
+        "summary_sha256": "8a2f6c99074306052313db1d91532bf5befca14923ec0aa6c97bef03e2499a98",
+        "output_count": 1959,
+        "converged_frames": 274,
+        "rejected_observations": 0,
+        "effective_correspondence_min_max": [
+          310,
+          2788
+        ],
+        "trajectory_sha256": "4eecd7573998da66bba4c69c5af67828eb083249a3d628719dc60031f0265c5a",
+        "pcd_sha256": "613b87eb526acddf190a7adbd7b858433f589af86fe3d81b9f0e498d291b2fa8",
+        "pcd_points": 20371697,
+        "path_length_m": 104.619012
+      },
+      "ig_lio_gicp_irls": {
+        "summary": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round2/gicp_long_ig_lio_gicp_irls/summary.json",
+        "summary_sha256": "7fe134e330ccfba723749ab7996431359652d03aff4c626080d99bdf56f9b8ea",
+        "output_count": 1959,
+        "converged_frames": 982,
+        "rejected_observations": 0,
+        "effective_correspondence_min_max": [
+          153,
+          1296
+        ],
+        "trajectory_sha256": "624a0dbae2198ca2b3ef70b19001bf0ef4ea94e396c87c66685c743e1c9a00db",
+        "pcd_sha256": "2b1e77e02b4e5f4a37e9cdcb747b9b06b4230236e28157d44faee059eec62935",
+        "pcd_points": 20371697,
+        "path_length_m": 99.458503
+      }
+    },
+    "same_pose_rows_during_preheat": true,
+    "gicp_active_frames": 1939,
+    "gicp_active_frame_diagnostic_ranges": {
+      "effective_points": [
+        153,
+        1184
+      ],
+      "gicp_active": [
+        1,
+        1
+      ],
+      "observation_rows": [
+        459,
+        3552
+      ],
+      "gicp_callbacks": [
+        3,
+        5
+      ],
+      "gicp_source_insufficient": [
+        149,
+        1816
+      ],
+      "gicp_source_invalid": [
+        0,
+        0
+      ],
+      "gicp_target_insufficient": [
+        0,
+        166
+      ],
+      "gicp_target_invalid": [
+        0,
+        0
+      ],
+      "gicp_numeric_rejected": [
+        0,
+        0
+      ],
+      "gicp_gate_rejected": [
+        0,
+        9
+      ]
+    },
+    "position_difference_rms_m": 10.920244348,
+    "position_difference_max_m": 18.650082421,
+    "position_difference_final_m": 18.479938133,
+    "new_and_historical_default_trajectory_and_pcd_byte_equal": true,
+    "both_validated_finite_binary_xyz": true,
+    "both_observed_natural_selected_eof_and_final_drain": true,
+    "scope": "Paired same-timestamp position estimates. The isolated runs overlapped in wall time, so timing is not a controlled performance comparison."
+  }
 }
