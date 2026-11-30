@@ -40,9 +40,10 @@
 roslaunch pv_lio_plus mapping.launch backend:=c3p_voxelmap
 roslaunch pv_lio_plus mapping_solid.launch backend:=ivox rviz:=false
 roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=i_octree observation:=geman_mcclure rviz:=false
+roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=ikdtree observation:=genz_hybrid rviz:=false
 ```
 
-三个传感器入口默认选择 Avia/Mid360 的 `voxelmap_plus` 和 Solid 的 `ivox`，默认也会加载对应后端文件。`backend` 必须是表中的名称，不能留空或使用 `none`。`observation` 可省略或设为 `none`，表示不加载观测预设；`backend_default` 显式选择后端默认权重，`geman_mcclure` 只适用于四个共享点面后端。该可选层不负责清理已有 master 上的其它观测参数，切换实验应使用明确的观测配置或干净的运行环境。
+三个传感器入口默认选择 Avia/Mid360 的 `voxelmap_plus` 和 Solid 的 `ivox`，并加载对应后端文件。`backend` 必须是表中的名称。`observation` 省略或设为 `none` 时跳过观测预设。`backend_default` 显式恢复后端观测与权重，`geman_mcclure` 选用后端原观测并加权，适用于 `ikdtree`、`ivox`、`i_octree` 和 `ig_lio_plane`。`genz_hybrid` 只支持 `ikdtree`，使用 `backend_default` 权重选项，由混合观测内部生成信息。`genz_scale_m`、`genz_sigma_m` 的预设起始值均为 0.1 m，需按实际数据核验。切换实验应选择明确的观测配置或使用干净的 ROS master。 [混合观测设计](../doc/GENZ_HYBRID_DESIGN.md)
 
 单独加载传感器文件不包含完整地图参数。手动加载时也按传感器、后端、可选观测的顺序执行。例如：
 
@@ -58,6 +59,7 @@ runner 与 launch 使用相同的传感器后端顺序；`backend_config_mode` �
 ```bash
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms c3p_voxelmap
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ivox --observation-profile geman_mcclure
+python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ikdtree --observation-profile genz_hybrid
 ```
 
 `--backend-presets` 仅作为兼容旧命令的 no-op 保留，当前总是加载所选后端文件。每次结果归档 backend、sensor 和可选 observation 的副本及 SHA-256；生成的 launch 引用归档副本。
@@ -90,4 +92,4 @@ roslaunch pv_lio_plus mapping.launch sensor_config:=$(rospack find pv_lio_plus)/
 
 timing CSV 末尾新增 `observation_rejected` 与 `map_revision`：前者明确记录受保护观测路径是否回滚，后者记录地图修订状态。未收敛不等于观测被拒绝；修订号增长表示地图更新提交，不等于新增点数。2026-11-17 的 BIEVR、iG-LIO 和 iG-LIO+GM 独立 SOLID 回归记录 01 短回归均通过，具体范围见[验收记录](../doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json)。
 
-最新第一类地图验收采用同一传感器 profile：i-Octree 专项 30 秒 / 287 帧，BIEVR 与 iG-LIO 默认权重各 197.190 秒 / 1959 帧。后者的末尾两帧 LiDAR 超出 IMU 覆盖而裁去，不能仅以 bag 总时长推断可处理帧数。实际配置 SHA、选窗及输出复核见[验收记录](../doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)；噪声值没有因回归通过而成为已标定参数。
+11 月 17 日使用同一传感器 profile 验收了 i-Octree 30 秒短窗，以及 BIEVR、iG-LIO 的 197.190 秒 IMU 支持窗。长窗裁去末尾两个缺 IMU 覆盖的 LiDAR 帧。11 月 30 日补做同记录下的窗口及观测对照，另为独立 X3 记录生成了对应外参。逐次配置 SHA、选窗和输出见 [11 月 17 日验收](../doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json) · [11 月 30 日验收](../doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)。

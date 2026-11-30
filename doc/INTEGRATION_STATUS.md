@@ -1,12 +1,12 @@
 # Current Backend Contracts and Verification Status
 
-Updated: 2026-11-17. Earlier backend replay evidence remains dated in its own
+Updated: 2026-11-30. Earlier backend replay evidence remains dated in its own
 sections; the 2026-11-17 runs below on the SOLID point-time dataset (record 01) are separate from those records. This
 document records eleven `MapManager` backend paths, contract fixes, separate
 synthetic test suites, and complete-input replays. BIEVR and `ig_lio_plane`
 runtime acceptance passed on the listed SOLID point-time dataset (record 01). The i-Octree adapter
 refactor pilot has a separate acceptance record; replay and pre/post-refactor equivalence
-are tracked independently below. The current-node 30-second i-Octree replay passed; pre/post-refactor bitwise equivalence, performance and window-mode replay remain unvalidated. i-Octree feature `5c27a79` is cherry-picked into main as `6876a8e`;
+are tracked independently below. Its 30-second window trials and remaining pre/post-refactor checks are in the [refactor plan](MAP_MANAGER_REFACTOR_PLAN.md). i-Octree feature `5c27a79` is cherry-picked into main as `6876a8e`;
 the main node/link, CTest 7/7 (49 regular GTest cases, ASan off), and a
 30-second complete-input replay passed. Its isolated sanitizer/numerical tests
 and feature 30/141-second replays also passed. hVox feature commit `997c00a` is cherry-picked into main as `c81f12f`;
@@ -47,18 +47,24 @@ future adapter boundaries remain in the
 
 三次监测的输入计数与 header/payload 哈希均匹配原消息，自然耗尽所选窗口并排空末帧，节点正常退出 0；轨迹/时间严格递增、有限且四元数单位化，八列计时非负。短窗累计 PCD 为 3,072,986 点，两个长窗各 20,371,697 点；PCD 数量是累计输出点云，不是后端存储单元数。独立实际 XYZ 扫描结果见同一记录的质量复核。未收敛帧与观测拒绝分别记录，不把所有输出帧称为收敛。
 
-本轮没有真值精度、噪声标定、GUI/设备或受控性能结论；GM 长窗和其他三个兼容后端 A/B、i-Octree 拆分前后逐位等价及窗口模式运行仍待验。逐次 summary、配置身份与 SHA 见[验收证据](workspace/evidence/MAP_ACCEPTANCE_20261117.json)。
+该轮的范围为表中的三个运行。逐次 summary、配置身份与 SHA 见[验收证据](workspace/evidence/MAP_ACCEPTANCE_20261117.json)。
 
+## 2026-11-30 integration verification
+
+- The existing node completed fixed-input 30-second GM pairs for `ikdtree`, `ivox` and `i_octree`, and an `ig_lio_plane` GM replay through 1,959 output frames in the 197.190-second IMU-supported window. [Replay evidence](workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+- i-Octree completed the no-window baseline and three enabled windows. The 8 m half extent cut the native map after the first output, and the second frame's effective matches fell from 1,236 to 683. A 20 m half extent left a 4.46 m final position difference. The 30 m run retained nine fewer native points at the end and produced the same saved trajectory and accumulated PCD as the baseline. [Window and comparison scope](MAP_MANAGER_REFACTOR_PLAN.md)
+- BIEVR processed a second X3 mapping sequence with its own calibration. Both height noise scales, 0.10 m and 0.05 m, produced 289 frames with zero observation rejections. Noise calibration, ground-truth accuracy and controlled performance remain open. [Replay evidence](workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+- The GenZ increment built the node and two C++ test targets, passed `ldd -r` and CTest 3/3, and evaluated both `ikdtree` observation settings on the fixed SOLID short window. [Design](GENZ_HYBRID_DESIGN.md) · [Build and replay evidence](workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ## Observation and weighting track
 
-The [second integration track](OBSERVATION_INTEGRATION_PLAN.md) now has an opt-in fixed-scale GM weighting component for `ikdtree`, `ivox`, `i_octree`, and `ig_lio_plane`. Defaults retain the backend path. GenZ hybrid observations remain unimplemented and unsupported selections fail at startup.
+The default observations are selected by each backend. Fixed-scale GM weighting is available for `ikdtree`, `ivox`, `i_octree`, and `ig_lio_plane`. The opt-in `genz_hybrid` profile uses `ikdtree` and constructs its own class-mixed information. Startup validates model, weight and backend combinations. [Observation and weighting options](OBSERVATION_INTEGRATION_PLAN.md)
 
 ## BIEVR-LIO status
 
 The `bievr` height-map variant is source-integrated from the current official author snapshot `2306022e341e98ce84244f92ba7d26f047b41dbc`. It retains oriented pixels, weighted fusion, normal reprojection and LRU; uses full common undistorted clouds for updates, common downsampled registration points, exact masked-bilinear derivatives and 12-column shared IKFoM observations. It does not import author LM/Ceres or map-guided sampling. The old upstream build was for a different snapshot and remains historical.
 
-Current node build/link, synthetic tests and source identities are recorded in the historical [two-track results](workspace/evidence/TWO_TRACK_RESULTS.json); that 2026-11-16 package did not replay. The 2026-11-17 BIEVR run on the SOLID point-time dataset (record 01) passed the short input/output checks in the [current run record](workspace/evidence/INTEGRATION_PROGRESS_20261117.json). A later 197.190-second IMU-supported replay passed as recorded above; additional independent sequences, device/GUI, ATE and controlled performance remain untested. Height sigma is not calibrated. Native n>=4 maturity and m>=23 rows do not establish rank or observability; sparse initial maps may stall. New BIEVR/GM paths reject invalid/fewer-than-23 rows, restore predicted x/P after any rejected iteration or nonfinite final estimate, and skip map updates. Invalid input is prechecked before mutation; runtime resource/numerical failures can partially update map state, invalidate revision and propagate, rather than guarantee transactional recovery.
+The 2026-11-16 build and synthetic checks and the 2026-11-17 short and 197.190-second SOLID replays are documented in their dated records. The 2026-11-30 independent X3 runs exercise sensitivity to height sigma. Height noise calibration requires an independent reference. Native n>=4 maturity and m>=23 rows establish support counts, with rank and observability conditional on the scene. BIEVR and the opt-in GM and GenZ paths reject invalid or fewer-than-23 observation rows, restore predicted x/P after any rejected iteration or nonfinite final estimate, and skip map updates. Input validation precedes map mutation. A later resource or numerical failure during map integration can partially update map state, invalidate the revision and propagate. [2026-11-16 build record](workspace/evidence/TWO_TRACK_RESULTS.json) · [2026-11-17 short replay](workspace/evidence/INTEGRATION_PROGRESS_20261117.json)
 
 ## Contract fixes
 

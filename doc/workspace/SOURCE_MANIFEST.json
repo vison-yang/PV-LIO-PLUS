@@ -87,20 +87,21 @@
         ],
         "scale": "fixed metres; zero-residual-normalized component variant, not complete KISS-ICP",
         "runtime_validation": {
-          "record": "doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json",
-          "backend": "ig_lio_plane",
+          "records": ["doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json", "doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json"],
+          "backends": ["ig_lio_plane", "ikdtree", "ivox", "i_octree"],
           "window_sec": 30,
           "off_and_on_passed": true,
-          "scope": "One backend only; trajectory difference is not an accuracy metric."
+          "scope": "Four fixed-input short comparisons and an iG-LIO IMU-supported long window."
         }
       },
       "genz_hybrid": {
-        "status": "not_implemented",
+        "status": "source_integrated",
         "workspace_path": "src/GenZ-ICP",
         "commit": "b19b2455e9b1272a68990969271685af54126b0d",
         "existing_dirty_file": "ros/CMakeLists.txt",
-        "note": "Observed only; untouched. No upstream build evidence transferred.",
+        "note": "Local adaptation uses ikdtree neighborhoods and the shared IKFoM estimator. The fixed upstream checkout serves as source reference.",
         "design_record": "doc/GENZ_HYBRID_DESIGN.md",
+        "validation_record": "doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json",
         "reviewed_source_sha256": {
           "cpp/genz_icp/core/Registration.cpp": "66a85a4208052a2e1b3bb75c099137c104a3b18da837bd0753ee0f601aa2e30f",
           "cpp/genz_icp/core/VoxelHashMap.cpp": "bb7f60c2e5a9012eb569a4b8be20c89f0865879e0e4b4fb9c62df1885ad226e4",
@@ -316,7 +317,7 @@
       "local_commit": "a75b362f085271505351b1fdc592f46d77d1f5aa",
       "branch": "main",
       "build_group": "catkin-src",
-      "scope": "Historical complete author source collection; the integrated ig_lio_plane variant retains incremental voxel sufficient statistics and native point maintenance. The current complete checkout is absent; current implementation and validation are recorded in current_snapshot. Full GICP remains a separate design task.",
+      "scope": "Historical complete author source collection. The integrated ig_lio_plane variant retains incremental voxel sufficient statistics and native point maintenance. The complete author checkout is absent locally. The separate GICP design is in doc/IG_LIO_GICP_DESIGN.md and awaits implementation.",
       "local_changes": [],
       "compatibility_patch": "patches/ig_lio.patch",
       "patch_base_commit": "2d79259e3aaa5bbb10d6b13234398760bbacf8f5",
@@ -444,6 +445,6 @@
   },
   "patches_note": "Patches are full worktree deltas against the pinned author commit, including relevant compatibility edits already present when this task began. They do not replace the source repositories. Apply only to the matching clean author baseline.",
   "scope_reviewed_on": "2026-11-16",
-  "scope_note": "Two integration tracks: first, new or improved map structures with their observations; second, separable observation/weight components without importing another estimator or substantial pre/postprocessing. Eleven map selectors are source-integrated including bievr; Hybrid and LIO-GVM lack selectors and required inputs/sources. Fixed-scale GM is opt-in on four common point-plane backends; GenZ hybrid and full iG-LIO GICP remain open. Build/synthetic history is in doc/workspace/evidence/TWO_TRACK_RESULTS.json and INTEGRATION_PROGRESS_20261117.json; the latter also records three complete-input 30-second runs for BIEVR, iG-LIO point-plane and iG-LIO+GM. Followup current-node i-Octree short and BIEVR/iG-LIO 197.190-second IMU-supported window acceptance are in doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json; no full-bag tail or accuracy claim. LIO-GVM remote source incompleteness was rechecked separately. Original source pins and 2026-11-14 upstream build outcomes are historical; current implementation identities are in current_snapshot.",
+  "scope_note": "The two tracks cover eleven map selectors and opt-in observation components. Fixed-scale GM is available on four common point-plane backends. GenZ hybrid uses the ikdtree selector and shared IKFoM. Hybrid awaits semantic inputs, LIO-GVM awaits author headers, and iG-LIO GICP has a separate design. Current build and replay scope is documented in doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json. Earlier source pins, upstream build outcomes and replays remain in their dated records.",
   "map_structure_eligibility_reviewed_on": "2026-11-15"
 }

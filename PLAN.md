@@ -1,26 +1,28 @@
 # PV-LIO-PLUS 地图与观测模型集成计划
 
-> 集成范围更新日期：2026-11-17。论文版本与来源核验仍以各自记录的 2026-11-14 为准。
+> 集成进度更新日期：2026-11-30。论文版本与来源见各自的记录。
 > 本文记录本地代码状态、上游构建证据和未来集成门槛；不会把构建成功写成数据集精度复现。
 > 历史名称清理已改写提交 ID；旧构建/测试记录保留实际运行时的原始 ID，对应新历史见[提交映射](doc/workspace/evidence/HISTORY_COMMIT_MAP_20261117.json)。
 
 ## 当前进度总览
 
-截至本次核对，源码与输入适配已交付于 `acc3279`。当前有 **11 个已接入地图 selector**；阶段编号表示工作包，允许并行推进，不表示后面一项已完成就能关闭前面的独立验收。
+截至本次核对，已有 **11 个地图 selector**。`acc3279` 交付该批地图与逐点时间输入适配，后续工作按各阶段的独立验收记录推进。
 
 | 工作包 | 源码/设计状态 | 运行验收与剩余工作 |
 | --- | --- | --- |
 | 阶段 1–2：原有六后端、R-VoxelMap、hVox | 已接入，契约/观测与独立历史记录齐全 | 各自已有短/长回归；当前配置拆分后的默认值不自动继承旧回归效果。 |
 | 阶段 3：i-Octree 原生地图 | 已接入并完成隔离数值检查 | 原实现已有短/长回归；拆分 adapter 的当前运行证据独立记录于阶段 4。 |
-| 阶段 4：MapManager 拆分试点 | i-Octree 非拥有 adapter 已实现、构建与合成测试通过；存储所有权未迁移 | 当前节点 30 秒专项回归通过（287 帧）；拆分前后逐位等价、性能与窗口模式回放仍待验证。 |
-| 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 已接入；完整 GICP 尚待设计/实现 | 30 秒短回归与 197.190 秒支持窗回归（1959 帧）通过；完整 GICP 尚未接入。 |
-| 阶段 6：BIEVR / Hybrid | `bievr` 高度图变体已接入；Hybrid 未接入 | BIEVR 30 秒与 197.190 秒支持窗回归通过；噪声标定、退化与精度待验。 Hybrid 等待真实逐点语义和类别策略。 |
+| 阶段 4：MapManager 拆分试点 | i-Octree 非拥有 adapter 已实现、构建与合成测试通过；存储所有权未迁移 | 8、20、30 m 半边长窗口均完成回放并裁剪。8 m 轨迹严重偏离对照，20 m 末端相差 4.46 m，30 m 在输出精度下逐帧位姿一致。拆分前后等价待验。 |
+| 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 已接入；[GICP 观测设计](doc/IG_LIO_GICP_DESIGN.md)已形成 | 点面 30 秒与 197.190 秒支持窗回归通过。GICP 适配实现、观测 oracle 与回放待做。 |
+| 阶段 6：BIEVR / Hybrid | `bievr` 高度图变体已接入；Hybrid 等待输入 | BIEVR 完成原记录短窗、197.190 秒支持窗及第二条 X3 建图序列短窗。两档高度噪声尺度回放完整，标定与精度待验。Hybrid 等待真实逐点语义和类别策略。 |
 | 阶段 7–8：LIO-GVM 与论文储备 | LIO-GVM 缺作者定制头；论文储备未进入实施 | 前置条件满足前不增加 selector。 |
-| 阶段 9：观测/权重 | GM 默认关闭、四后端可选；GenZ 设计已形成，仍未实现 | GM 仅 iG-LIO `c=0.1 m` 做过短回归 A/B；其余组合、GenZ 与自适应关联待做。 |
+| 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 固定输入短窗对照。GenZ 验收见本轮记录，自适应关联待做。 |
 
-当前优先级：第一类继续 BIEVR 高度噪声/退化检查、i-Octree 拆分前后等价与窗口专项，再做完整 iG-LIO GICP 的独立设计；Hybrid、LIO-GVM 等待各自输入/源码条件。第二类先补其余 GM 组合的固定输入 A/B，再按已形成的设计实现 GenZ；不把外部条件等待写成已完成。现阶段没有独立真值精度、噪声标定、设备/GUI 或受控性能结论。
+第一类剩余重点是查明 i-Octree 小窗口下的观测几何变化、做同源码边界的拆分前后对照、用参考几何标定 BIEVR 高度噪声，以及按设计实现 iG-LIO GICP 观测。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类按固定输入回归结果验收各观测组件，自适应关联另行实施。
 
-本轮实际推进：当前 i-Octree adapter 的 30 秒专项回归通过（287 帧）；BIEVR 与 iG-LIO 点面变体均通过 197.190 秒完整 IMU 支持窗口回归，各输入 1971 帧 LiDAR / 39835 条 IMU、输出 1959 帧且观测拒绝为零。原 bag 末尾两帧 LiDAR 缺少完整 IMU 覆盖而被裁出，故不称全 bag 覆盖。三次运行均自然耗尽所选窗口并排空末帧，节点退出 0。逐次身份及完整检查见[地图专项与长窗验收](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)。
+11 月 17 日的 i-Octree adapter 30 秒回归与 BIEVR、iG-LIO 点面变体 197.190 秒 IMU 支持窗回归保留各自的输入、源码和二进制身份。 [地图专项与长窗验收](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)
+
+11 月 30 日补做的局部窗口、GM、BIEVR 独立序列和 GenZ 验收分别记录所用二进制、配置与检查结果。测试数据入口、标定和用法在本机 `~/src/lio_map_ws/AGENTS.md`。 [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ## 1. 项目演进与目标
 
@@ -136,11 +138,12 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - i-Octree 主线验收后，先评估 `src/map_manager/map_manager.cpp` 中 `MapManager` 类及各后端职责的拆分，明确统一门面、后端状态、原生实现所有权和 ODR 边界；头文件整理只是辅助。[类职责评估及分阶段方案](doc/MAP_MANAGER_REFACTOR_PLAN.md)已完成；2026-11-16 在当前 `lio_map_ws` 实施首个 i-Octree 非拥有 adapter 试点，抽出公共类型/配置及点面拟合，保留门面的状态所有权和更新顺序，并补五项黑盒契约用例。11-16 该轮节点及七个测试目标增量构建、`ldd -r`、CTest 7/7（54 用例，ASan 关闭）通过，详见[本轮结果](doc/workspace/evidence/MAP_MANAGER_ADAPTER_RESULTS.json)；11-16 该轮当时未执行回放；后续当前节点的 i-Octree 30 秒专项回归已通过，见[专项记录](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)。逐位数值或性能 A/B 仍待，不宣称已解决其余原生头的 ODR/静态状态问题。
 - BIEVR 的初始设计形成于 2026-11-15；首版已按当前作者快照 `2306022e` 实施定向高度图和公共 IKFoM bilinear 观测。历史草稿、当前差异和限制见[设计与实施记录](doc/BIEVR_IKFOM_PORT.md)；不把该适配称为作者 LM/Ceres 系统复现。
 - 当前已完成职责拆分评估、BIEVR 源契约/数学审查、首包接入及合成 oracle；11-17 SOLID 回归记录 01 短回归通过。197.190 秒支持窗回归也已通过；高度噪声标定、退化效果、更多独立序列和采样扩展仍待验，不把初始设计稿的旧前置列表当作当前实施状态。i-Octree adapter 的当前节点专项短回归现已独立通过；拆分前后数值等价与性能不由该运行完整性检查替代。
+- 11 月 30 日用同一节点、30 秒记录窗和标定检查 i-Octree 局部窗口。关闭窗口时再跑所得轨迹和 PCD 与同节点历史记录逐字节相同。启用后出现实际裁剪和轨迹差异，详见[本轮运行证据](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)。逐位比较仍需准备拆分提交 `480d8a6` 及其父提交 `d11834a` 的同输入二进制。两者早于逐点绝对时标修复，应共用原生支持的输入或等同的时间适配。
 
-### 阶段 5：iG-LIO 点面地图已接入；GICP 观测仍待设计
+### 阶段 5：iG-LIO 点面地图已接入，GICP 观测已完成设计
 
-- `ig_lio_plane` 保留每格 `N, S=Σp, Q=Σppᵀ` 充分统计和原生点保留/维护规则；当前使用共享五点 float QR 平面拟合和标量点面观测。11-16 Round 2 构建、`ldd -r`、CTest 与配置合成测试通过，但该轮所需输入文件缺失，**当时未回放**；11-17 新 SOLID 回归记录 01 单独完成 iG-LIO 与 iG-LIO+GM 短回归；本轮 iG-LIO 默认权重又通过 197.190 秒支持窗回归（1959 帧），GM 长窗尚未执行，不能以旧完整上游构建替代本地验证。新增配置字段与 `unique_ptr` 改变类布局，验收需全量重编所有消费者。详见[本轮运行记录](doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json)与[iG-LIO 历史构建记录](doc/workspace/evidence/IG_LIO_RESULTS.json)。Round 1 的构建失败及修复见[iG-LIO 结果](doc/workspace/evidence/IG_LIO_RESULTS.json)。
-- 完整 GICP 是后续独立观测设计：逐项研究 3 维残差、两侧协方差、完整信息矩阵与鲁棒权重。Cauchy 模型含 `rho[2]` 二阶项；不得把相关 3×3 信息或鲁棒二阶项直接压成一个标量对角 `R` 并声称与原生更新等价。若设计白化为标量观测行，必须证明/测试二次型和信息保持；否则注明近似及影响。
+- `ig_lio_plane` 保留每格 `N, S=Σp, Q=Σppᵀ` 充分统计和原生点保留规则，使用共享五点 float QR 点面观测。11 月 17 日完成 SOLID 记录的默认与 GM 短窗，以及默认权重 197.190 秒支持窗。11 月 30 日完成同窗口的 GM 长窗对照，输出 1959 帧。相对默认权重，轨迹位置差在录制起点后约 90.66 秒首次超过 10 m，末端为 27.14 m，两个运行均无观测拒绝。该差值是估计结果间的差异，精度需独立真值。 [历史构建](doc/workspace/evidence/IG_LIO_RESULTS.json) · [11 月 17 日短窗](doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json) · [11 月 30 日长窗](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+- 固定作者版本定义了三维残差、两侧协方差与完整 3×3 信息。作者 `CauchyLossFunction` 的实际计算是对 Mahalanobis 范数施加 Huber，并在 Hessian 中包含 `rho[2]`。拟议方案使用白化保留相关信息及梯度，首个实现采用 Huber IRLS，大残差区的径向曲率与作者更新有明确差异。源侧支持数、候选格序、状态 Jacobian 和验收条件见 [GICP 设计](doc/IG_LIO_GICP_DESIGN.md)。
 - 完成条件：点面地图更新、容量淘汰和查询通过 oracle；另行完成 GICP 数学设计与状态映射审查，合成退化/奇异协方差/Jacobian 测试通过，再做短序列；原生适配与白化近似分开记录。
 
 ### 阶段 6：BIEVR 短回归与支持长窗通过；Hybrid 等待语义输入
@@ -148,11 +151,14 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - 11-17 SOLID 回归记录 01 短回归已完成：数据 SHA-256 为 `0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694`，record 时间范围 `[12614334000000,12644334000000] ns`，输入 299 LiDAR / 6056 IMU。配置 `config/solid_point_time.yaml` 保留 SOLID 逐点绝对 timestamp；BIEVR、iG-LIO、iG-LIO+GM 三个 fresh master 运行均自然读至 EOF 并排空末帧，各输出 287 行。完整逐帧和哈希核对见[本轮运行记录](doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json)。
 - Hybrid：当前静态审查显示作者地图是原 voxel Gaussian 与 UnionFind 合并 Plane 的组合；逐点标签源和处理策略未定，且语义 bridge topic 当前未被 mapper 消费。先按[Hybrid 输入契约](doc/HYBRID_INPUT_CONTRACT.md)确认标签、帧/点对应、unknown/object 策略及过滤/降采样投票，再做带类型的 Plane/NDT 匹配和各自观测；缺标签的 Gaussian-only 路径独立命名，不计为完整 Hybrid。语义推理开销与地图/残差实验分别报告。
 - BIEVR：`bievr` 源码已接入，保留定向图像、融合/重投影与 LRU，使用公共完整去畸变云写图、公共降采样点注册；独立高度残差和 Huber 信息接共享滤波。11-17 SOLID 回归记录 01 回放通过，本轮另通过 197.190 秒支持窗回归。其他验收项仍待：更多独立序列、噪声标定、GUI/设备、ATE、受控性能与地图引导采样。11-16 构建/合成历史记录见[TWO_TRACK_RESULTS](doc/workspace/evidence/TWO_TRACK_RESULTS.json)，其当时未回放。
+- 11 月 30 日从数据说明选取一条独立 X3 建图序列，并用该序列的 `info.yaml` 生成 LiDAR → IMU 外参。相同的 30.009 秒窗口比较高度噪声标准差 0.10 m、0.05 m，均消费 300 帧 LiDAR 与 7224 条 IMU 并输出 289 帧，观测拒绝为零。尺度减半使同一残差的观测信息增至四倍。该试验用于检验运行完整性及尺度敏感性，噪声标定、真值精度和设备/GUI 待验。 [运行证据](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 - 完成条件：所需输入可追溯、结构创新保留、残差和失效语义有合成测试、公共估计循环中没有隐藏求解器、每种采样/语义设置有清楚的 run manifest 与消融标签。
 
 ### 阶段 7：LIO-GVM 源码恢复后再设计 Gaussian 观测
 
 2026-11-17 已只读重查[作者 main](https://github.com/Ji1Xingyu/lio_gvm/tree/c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e)和未截断的递归文件树，仍为 `c80c968e`，没有 `include/` 或定制 `fast_vgicp.hpp`；没有改动本地上游 checkout。复核见[源码缺口记录](doc/workspace/evidence/LIO_GVM_SOURCE_RECHECK_20261117.json)。
+
+2026-11-30 再次查询作者 `main`，提交和 32 项递归树与上轮一致，所需定制头仍缺失。 [作者分支](https://api.github.com/repos/Ji1Xingyu/lio_gvm/branches/main) [递归文件树](https://api.github.com/repos/Ji1Xingyu/lio_gvm/git/trees/main?recursive=1)
 
 - 先要求作者发布树包含编译所需的 Fast-VGICP、IKFoM 和地图定义；核对新提交与缺失接口的完整性，固定作者版本。
 - 之后才设计 Gaussian 匹配、残差、Jacobian、协方差/信息和退化处理；不得先将其降成点面残差以绕过源码缺口。
@@ -166,9 +172,9 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 ### 阶段 9：第二类观测与权重组件
 
 - 第一包已接入：默认关闭的 `observation/weight_model=geman_mcclure` 与米制固定尺度；仅四个已核准的共享点面分支可用，默认保留原后端路径。
-- 第二包：按[GenZ 混合观测设计](doc/GENZ_HYBRID_DESIGN.md)增加独立 typed 匹配/原始邻域接口、点面/点点观测行与公共 12 列右扰动映射；替换本地变体的 27 格搜索为 ikdtree 原生 KNN，并显式记录其不是完整 GenZ 复现。不导入上游 ICP 求解器或自适应扫描体素化。
+- 第二包已接入 `observation/model=genz_hybrid`。用 ikdtree 原生 KNN、邻域 PCA 和分类型对应构建点面 1 行、点点 3 行，通过公共 12 列右扰动映射和 IKFoM 更新。启动时限定 `ikdtree` 与 `weight_model=backend_default`，由混合观测单独计算信息。 [GenZ 适配设计](doc/GENZ_HYBRID_DESIGN.md)
 - 未来的自适应匹配门限独立开关、独立统计状态和重置条件，不由权重选项隐式改变搜索。
-- 完成条件：兼容组合校验、真实 `boxplus` 逐列 Jacobian oracle、二次型/梯度/信息块 oracle、退化与边界用例、失败回滚和 map-update 抑制、真实启动配置与归档通过，再单列固定输入回归。GM 首包源码已接入；GenZ 混合观测与自适应门限仍待实现，`observation/model=genz_hybrid` 当前会明确拒绝；新模型启用时 `observation/weight_model` 必须为 `backend_default`，避免双重 GM。
+- 完成条件包括兼容组合校验、真实 `boxplus` 逐列 Jacobian oracle、二次型与信息块 oracle、退化边界、失败回滚与写图抑制、启动配置归档和固定输入回归。长序列与精度效果仍需相应数据。 [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ## 7. 共同契约与验证要求
 
@@ -182,7 +188,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 | `src/utils.cpp` | 轨迹和地图输出命名。 |
 | `scripts/run_backend_tests.py` | 输入清单驱动的构建、运行与结果归档；运行结论仍须指向实际记录。 |
 
-当前十一个地图分支包含十个点面/概率平面分支和一个 BIEVR 高度分支。BIEVR 使用按值返回的 `HeightSample`，不伪装为 `PlaneMatch`；通用 Surfel/Gaussian/Point 类型及相关向量信息接口仍待设计。
+十一个地图 selector 的默认观测包含十个点面/概率平面分支和一个 BIEVR 高度分支。BIEVR 使用 `HeightSample`，GenZ 另用 `GenzMatch` 记录点面与点点对应。通用 Gaussian 匹配及相关信息接口按 GICP 设计继续实施。
 
 观测可为点面、点点、GICP、Gaussian 或高度图。接口必须保留其残差维度、Jacobian 与完整信息含义；不能把不兼容类型硬塞入 `PlaneMatch`，也不能丢掉相关协方差后称数学等价。主路线中，各后端无需得到相同 `h/H/R`；仅严格统一观测消融检查跨地图等价。
 

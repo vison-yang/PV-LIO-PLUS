@@ -1,6 +1,6 @@
 # GenZ 混合观测：PV-LIO-PLUS 适配设计
 
-更新：2026-11-17。**设计稿，尚未实现；** `observation/model=genz_hybrid` 当前仍会拒绝启用。BIEVR 与 `ig_lio_plane` 本轮 30 秒短回归及 iG-LIO 的 GM 开关回归已通过，见[验收记录](workspace/evidence/INTEGRATION_PROGRESS_20261117.json)；本设计作为下一实现包，长序列与精度验收仍单列。
+2026-11-30 已将该适配接入 `ikdtree`，通过 `observation/model=genz_hybrid` 显式启用。默认使用后端原有观测。增量构建、合成试验与固定输入回放分别见 [验证记录](workspace/evidence/INTEGRATION_PROGRESS_20261130.json)。
 
 ## 来源与声明范围
 
@@ -18,7 +18,7 @@ GenzMatch {
 }
 ```
 
-另提供原始地图邻域接口：按当前位姿将注册点变换到世界系后，对 ikdtree 做原生 KNN，`K=max(nearest_point_count, 5)`，只保留严格满足 `d<dmax` 的邻点。`targetWorld` 是邻点中的最近地图点，不是邻域质心。无邻点时没有对应关系；有最近点但有效邻点不足 5 个时生成 point 对应。邻点重复或退化到共线、使 `lambda1-lambda0<=epsC` 时也归 point；非有限协方差、特征分解失败或输出非有限时拒绝本次更新，由帧级保护恢复预测状态。
+原始地图邻域接口将注册点按当前状态变换到世界系，用 ikdtree 的 float 查询取前 `K=max(nearest_point_count, 5)` 个候选，再用 double 世界查询点复核严格半径 `d<dmax`，并从有效候选中选最近点作为 `targetWorld`。无邻点时没有对应关系；有最近点且有效邻点不足 5 个时生成 point 对应。邻点重复或退化到共线、使 `lambda1-lambda0<=epsC` 时也归 point。非有限协方差、特征分解失败或输出非有限会由帧级保护恢复预测状态。
 
 对有效邻域 (x_j) 使用总体协方差
 
@@ -94,7 +94,7 @@ W_{point}=\frac{1-\alpha}{\sigma_m^2}q(\|e\|^2;c)I_3.
 m=N_{plane}+3N_{point}
 \]
 
-须满足现有 `RunGuardedUpdate` 的 `m>=23` 门槛。少行、非有限信息或更新失败时恢复预测前的 `x/P`，并抑制本帧地图写入。
+须满足现有观测保护的 `m>=23` 门槛。任一迭代行数不足、观测无效或最终状态非有限，恢复 IMU 传播后、观测更新前的 `x/P`，并跳过本帧写图与窗口移动。ikdtree 的插入和窗口删除不递增 `map_revision`，因此合成用例以地图点与窗口状态核验提交门。
 
 ## 实施与验收顺序
 

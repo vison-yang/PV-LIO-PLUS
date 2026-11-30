@@ -26,7 +26,7 @@ PV-LIO-PLUS 是一个 ROS1 激光-惯性里程计（LIO）框架，集成多种�
 
 当前算法清单要求：**提出新的地图数据结构或实质改进地图数据结构，是该方法的创新点之一**。仅使用已有地图，或只改变残差、采样、查询策略及估计流程，不满足收录条件。[资格审查](paper/notes/MAP_BACKEND_SCOPE_REVIEW.md)记录逐项论文页码、结构证据和判定。实际移植须保留支撑资格的结构创新；删去这些特征后留下的通用容器，不能继续代表原地图。
 
-本项目另设第二类观测与权重组件集成，独立于 `mapping/map_type` 控制，默认保留原后端行为。GM 固定尺度点面权重已接入，GenZ-ICP 混合观测仍待实现；均不导入上游求解器或额外前后处理。地图结构优先，组件实施状态及拟议选项见[观测与权重方案](doc/OBSERVATION_INTEGRATION_PLAN.md)。
+观测和权重组件有独立开关，默认使用原后端观测。四个共享点面后端可选固定尺度 GM 权重。`ikdtree` 可选 GenZ 点面与点点混合观测，由公共 IKFoM 执行更新。测试数据与外参用法见工作区 `AGENTS.md`。 [观测与权重方案](doc/OBSERVATION_INTEGRATION_PLAN.md) · [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ### 已集成的局部地图后端
 
@@ -63,7 +63,7 @@ FR-LIO/RC-Vox、SV-LIO 的论文具备地图结构创新依据，但本地收集
 
 主要实验比较共同框架中的**地图结构及其对应残差模型**。统一传感器标定、输入片段、IMU 处理、状态定义、滤波时序及评测方法；记录各后端的残差类型、协方差/信息量、鲁棒核、匹配门限、扫描采样和地图预算/淘汰策略。语义输入或地图引导采样须有明确的实验档案与消融。
 
-除 BIEVR 高度观测外，其余十条路径均采用平面观测，但参数化、不确定性模型和门限不同：OctVox 使用固定信息量，R-VoxelMap 保留递归概率平面匹配，hVox 使用分组内固定 L1 surfel 与适配后的 PKO 权重，i-Octree 使用全树 kNN 和共用点面适配器；`ig_lio_plane` 保留增量体素地图并使用共用五点 float QR 标量点面拟合，不是作者 GICP。VoxelMap++ 现已遵循 `extrinsic_est_en`：启用时，解析雅可比包含右扰动外参旋转和平移列；关闭时，这些列为零。`h = -float(dist)`、原生权重和面片门限未变。细节与测试边界见[集成状态](doc/INTEGRATION_STATUS.md)和[范围审查](paper/notes/MAP_BACKEND_SCOPE_REVIEW.md)。
+除 BIEVR 高度观测外，其余十条路径默认采用平面观测，但参数化、不确定性模型和门限不同：OctVox 使用固定信息量，R-VoxelMap 保留递归概率平面匹配，hVox 使用分组内固定 L1 surfel 与适配后的 PKO 权重，i-Octree 使用全树 kNN 和共用点面适配器；`ig_lio_plane` 保留增量体素地图并使用共用五点 float QR 标量点面拟合。VoxelMap++ 现已遵循 `extrinsic_est_en`：启用时，解析雅可比包含右扰动外参旋转和平移列；关闭时，这些列为零。`h = -float(dist)`、原生权重和面片门限未变。细节见 [集成状态](doc/INTEGRATION_STATUS.md) · [范围审查](paper/notes/MAP_BACKEND_SCOPE_REVIEW.md) · [iG-LIO 三维 GICP 设计](doc/IG_LIO_GICP_DESIGN.md)
 
 ikd-tree 和 iVox 的 `nearest_max_range` 现统一以米表示。ikd-tree 将第五近邻平方距离与 `r²` 比较并包含边界；iVox 将 `r` 传给原生查询，采用严格的 `< r`，且查询受配置的附近体素范围限制。因此数值表示相同物理单位，但边界行为和搜索域仍不同。旧 ikd-tree 曾把配置值 `v` 当平方距离，若要复现旧阈值，新半径应设为 `sqrt(v)` 米。iVox 配置数值仅在当时的半径契约修复中保持不变；后续后端默认值已有变化，见[配置说明](config/README.md)。
 
@@ -218,7 +218,7 @@ python3 src/PV_LIO_PLUS/scripts/build_upstream.py --jobs 2
 
 独立构建脚本逐项保存并继续处理失败项；LIO-GVM 仍需作者补齐源码。编译结果不等同地图精度结论。
 
-2026-11-16 BIEVR 与 GM 的源码、构建及合成验收见[历史结果](doc/workspace/evidence/TWO_TRACK_RESULTS.json)，该轮当时未回放。11-17 BIEVR 与 iG-LIO 回放及单一 iG-LIO GM 配对结果见[本轮运行记录](doc/workspace/evidence/INTEGRATION_PROGRESS_20261117.json)。启用示例：
+2026-11-16 BIEVR 与 GM 有构建及合成验收记录，11-17 和 11-30 的回放覆盖 SOLID 短窗、iG-LIO GM 支持长窗及独立 X3 建图短窗。配置命令如下。 [构建记录](doc/workspace/evidence/TWO_TRACK_RESULTS.json) · [回放记录](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ```bash
 roslaunch pv_lio_plus mapping.launch backend:=bievr

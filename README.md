@@ -110,8 +110,7 @@ source/build record is historical.
 
 
 
-Two map candidates remain without selectors; full iG-LIO GICP is a separate
-observation-design task.
+Hybrid and LIO-GVM are awaiting their semantic inputs and author headers, respectively. The separate iG-LIO GICP design is ready for implementation on the shared filter. [GICP design](doc/IG_LIO_GICP_DESIGN.md)
 
 | Map / method | Collected official source | Recorded build | Integration work |
 | --- | --- | --- | --- |
@@ -122,7 +121,7 @@ FR-LIO/RC-Vox and SV-LIO also have paper evidence of map-structure contributions
 but the local collection records do not establish official implementations.
 They remain paper reserves, pending source verification.
 
-A second integration track covers observation and weighting components, independently of `mapping/map_type`, with existing backend behavior as the default. The fixed-scale KISS-ICP-inspired Geman–McClure weight is source-integrated for `ikdtree`, `ivox`, `i_octree`, and `ig_lio_plane`; it changes information weight only and keeps each backend's matches, residual, Jacobian, and gates. `observation/model: backend_default` is supported; `genz_hybrid` is explicitly rejected until typed hybrid observations are implemented. Map structures take priority; see the [component plan and option status](doc/OBSERVATION_INTEGRATION_PLAN.md).
+Observation and weighting components have independent options and use the selected backend's original behavior by default. Fixed-scale Geman–McClure weighting is available for `ikdtree`, `ivox`, `i_octree`, and `ig_lio_plane`. The `genz_hybrid` option uses `ikdtree` neighborhoods to build point-to-plane and point-to-point rows for the shared IKFoM update. [Component plan and options](doc/OBSERVATION_INTEGRATION_PLAN.md) · [Latest validation](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ### Comparison controls
 

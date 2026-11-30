@@ -1,0 +1,820 @@
+{
+  "recorded_on": "2026-11-30",
+  "base_commit": "5759dbdbcefc1159a1b0ffa24017dccc3fc55e42",
+  "artifact_root": "/home/yxy/output/agent/pv_lio_plus_integration/20261130_round1",
+  "local_dataset_and_artifact_index": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_integration_20261130.json",
+  "binaries": {
+    "archived_baseline": {
+      "sha256": "ccad1442137974442ee06737f2d12f9436b999bc6a8c21da110377cd07e7fa1c",
+      "source_cmake_inputs_matched": 89,
+      "prior_acceptance": "doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json"
+    },
+    "genz_increment": {
+      "sha256": "5e8bf8c8f4b97fb7d7dd74985099436885a2817c2385113ad57e9ddaa1cecd33",
+      "base_commit": "5759dbdbcefc1159a1b0ffa24017dccc3fc55e42",
+      "state": "base plus GenZ working-tree changes; pinned replay snapshot excludes subsequent review documents",
+      "build_input_manifest_sha256": "179669a4a9772388907530584bc2e35f9c234caaa57650a9a5b3c3a488f3eca6",
+      "stable_cpp_cmake_and_test_input_count": 93,
+      "delivery_commit": "5e996b9cdbcc3a50918e413ac8bc749008217c92"
+    }
+  },
+  "build_and_tests": {
+    "targets": [
+      "pv_lio_plus_node",
+      "pv_lio_plus_weight_model_tests",
+      "pv_lio_plus_map_contract_tests"
+    ],
+    "build_exit_code": 0,
+    "ldd_r_passed": true,
+    "ctest": "3/3 passed",
+    "gtest_suites": [
+      {
+        "suite": "weight_model",
+        "count": 15,
+        "genz_count": 8,
+        "xml_sha256": "9560542007036ee5678e413049cf94829e390e2020e8618f826d8f93c977db4c"
+      },
+      {
+        "suite": "map_contract",
+        "count": 19,
+        "genz_count": 2,
+        "xml_sha256": "bd9782fd103f3173520168dcc64190f2b46abae7275e11ec45813d6ee887574e"
+      }
+    ],
+    "python_tests": 14,
+    "python_mapping_comparisons": 185,
+    "ctest_log_sha256": "22625437830be1aa212ef3ab10c70a9f70f1cbb4672b4171181b52bf566477c8",
+    "build_log_sha256": "ca45f4c97a705b70c70b41114f431f116852e886d51ce8b91659041840770496"
+  },
+  "datasets": {
+    "record_01": {
+      "bag_sha256": "0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694",
+      "fixed_profile": "config/solid_point_time.yaml",
+      "timestamp_mode": "point_absolute",
+      "role": "Fixed historical SOLID integration case, separate from the mapping inventory."
+    },
+    "x3_mapping_01": {
+      "bag_sha256": "42cfa7c272ae6196a1ce35fbe1d15a4709521f7e243b019c28c5d7d8fe322557",
+      "calibration_sha256": "7d0c4de52e479f9f9a4b2ee97b8b23a9278e747b988b391516e8f3fb5f88cec2",
+      "sensor_profile_sha256": "bf2c34bc2d6d85ad6fb6d6f45db4562953c96c38add9cf916b9aa6d1d82208f0",
+      "selected_window_ns_inclusive": [
+        437607000000,
+        467616000000
+      ],
+      "final_lidar_support_ns": 467612589853,
+      "last_imu_header_ns": 467616000000,
+      "timestamp_mode": "point_absolute",
+      "role": "Independent X3 sequence marked for mapping with its raw directory and per-sequence calibration present.",
+      "extrinsic": "R_IL=R_IC*R_LC^T; t_IL=t_IC-R_IL*t_LC"
+    }
+  },
+  "replay_contract": {
+    "cases_passed": 14,
+    "rate": 0.5,
+    "isolated_ros_masters": true,
+    "input_header_payload_hash_checked": true,
+    "natural_selected_window_eof": true,
+    "final_supported_output_drained": true,
+    "node_exit_code": 0,
+    "all_frames_have_effective_constraints": true,
+    "pcd_binary_xyz_payload_length_and_finiteness_checked": true,
+    "historical_harness_sha256": "5e4608ce73a9a7367c88cea45244aa0b9338cc3eda67d561fbf26fc1f82506c1",
+    "gm_window_wrapper_sha256": "da422d097ae641d36839b432770d290589045f1bd55d8b354742ab3349faa41f"
+  },
+  "cases": {
+    "i_octree_no_window": {
+      "summary_sha256": "4e75edf806145a0385655e94655ed7d661a553ec77ebb2c0b639d117ddad3a38",
+      "backend": "i_octree",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        539,
+        1368
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 165,
+      "final_native_size": 305092,
+      "path_length_m": 7.345776,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "91853c4c70d01e459bae119e9cc0b9093ed506b6b023008d521fd6cc677483fc",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "90f0325a418ea7ae5805a4b56c4ff2c56eb530c269469d1d7bc715e84ae5bead",
+        "timing": "1bc1ba7742d7c9194b9db09765d65c687d3b49f2410422b3fa19d593d0db9477",
+        "pcd": "d4e0f19df763bbb60036bac3f4a093b86271a20782543acdc6acb1e39862c5ed"
+      },
+      "summary": "i_octree_backend_default/summary.json"
+    },
+    "i_octree_gm": {
+      "summary_sha256": "adaab273649cb4dbad3bec9c07fdc49de56e18869f873f7d578fbf92d0a9b105",
+      "backend": "i_octree",
+      "observation": "geman_mcclure",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        550,
+        1379
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 163,
+      "final_native_size": 305076,
+      "path_length_m": 7.065831,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "91853c4c70d01e459bae119e9cc0b9093ed506b6b023008d521fd6cc677483fc",
+        "observation": "89abcb6a0de29373a8f995967896228abb6e1b03927463d1412bd4eb57e07c60",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "ddf5c324c9ddac656732baa1567a931fb3845a3f7049748901cff25b6f3bdc49",
+        "timing": "e06b8fa65f6b3136d75bc42ef071650ab431428b5d4dadb5e4e4f34eb7c07205",
+        "pcd": "aee21093ac91d95a1c17b1743721aec45dbe8c03a68bc45685b4443fd1eee061"
+      },
+      "summary": "i_octree_geman_mcclure/summary.json"
+    },
+    "i_octree_window_8m": {
+      "summary_sha256": "ad04390bc23d08642d91e7608a65fd4f16744b4d59384ca2c714007504b35ff3",
+      "backend": "i_octree",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        334,
+        1254
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 1,
+      "final_native_size": 20949,
+      "path_length_m": 429.350516,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "d23d067eb8d933f024179b4ea47d941d4813cb21e43915b3bacba12b5540bd8c",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "8b45c3088d438baccbe42a9b70d5e3d54b435d4465677946b69b5962167783aa",
+        "timing": "d30cfb883ad1e8ad0668c726dbc1dff877d731807be0f7bcc1bcdfd9498a98b7",
+        "pcd": "f19e0b4689dbcfde6e2ca399bc37e4c92275c9a88e278d1f10ce09b7a2b37449"
+      },
+      "summary": "i_octree_window_on/summary.json"
+    },
+    "i_octree_window_20m": {
+      "summary_sha256": "1461db7585cd0e83e73c8be7dcfc58d7ecf4df0a9874ff181eede3d4709f7b4a",
+      "backend": "i_octree",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        504,
+        1254
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 141,
+      "final_native_size": 281772,
+      "path_length_m": 7.991154,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "06e3b11c53fdf4c9e7fd983ef7b5eef0174a9100f2a08655e810700f1e4bc959",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "7a0758b118f7b7751a13d5c0b1a2595d25897d43f3a6976b984725b33a10a051",
+        "timing": "b1e497ae3f2cc41aa0bb8b517b1c6074c478bfeb17e91d6ef1a04479ac2849bc",
+        "pcd": "3fd225be39eae98e442fb3959d563526203a587808d54160a977155f438bce0d"
+      },
+      "summary": "i_octree_window_20m/summary.json"
+    },
+    "i_octree_window_30m": {
+      "summary_sha256": "d62edbbb3212975794b12455476e11fe7a2e56e8f12f6cc669511d7b2c3a751a",
+      "backend": "i_octree",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        539,
+        1368
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 165,
+      "final_native_size": 305083,
+      "path_length_m": 7.345776,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "f5aa7ae3d1134a7210e6092d7129fa812d13a1a03ca92368aa6ece83e92f7b12",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "90f0325a418ea7ae5805a4b56c4ff2c56eb530c269469d1d7bc715e84ae5bead",
+        "timing": "12485c9abd2531e83ba0b255d30011e74a9d34ce479dfd084f5cf7dc9e685725",
+        "pcd": "d4e0f19df763bbb60036bac3f4a093b86271a20782543acdc6acb1e39862c5ed"
+      },
+      "summary": "i_octree_window_30m/summary.json"
+    },
+    "ikdtree_default": {
+      "summary_sha256": "ce685187cb7351d84295d33e8fe9cf8013b3bddd18e7b08f8bf90e5b8b0e7a69",
+      "backend": "ikdtree",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        540,
+        1375
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 221,
+      "final_native_size": 37403,
+      "path_length_m": 7.190353,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "62aa736c670f90d977a73ca40fe44b258980b6a207049a8a1b051cea61a113da",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "32577a0715466fcb02599cc2ee1ff92b3684296baf7c91e44aee06022f13ea87",
+        "timing": "65c5a5c759ca0badc1ea9dfaeae91562f3a5488cfd138d99475f4cffd6667959",
+        "pcd": "d86097a0f74418f2b69b3e44b80764f120b29b13891af8f23fcb243e9b519de2"
+      },
+      "summary": "ikdtree_backend_default/summary.json"
+    },
+    "ikdtree_gm": {
+      "summary_sha256": "05b9b90db156afac447393969c092732ac24e3404798d0e33c33c5ceeb1d0685",
+      "backend": "ikdtree",
+      "observation": "geman_mcclure",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        537,
+        1367
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 195,
+      "final_native_size": 38489,
+      "path_length_m": 7.122282,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "62aa736c670f90d977a73ca40fe44b258980b6a207049a8a1b051cea61a113da",
+        "observation": "89abcb6a0de29373a8f995967896228abb6e1b03927463d1412bd4eb57e07c60",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "d3ae0e44cf30e9f1e14d741b4ca67d84b62ee5c9866b025828ff9464c3a12735",
+        "timing": "a7d9965f44fe51342d10d8d6ba09678ff4911630d8fc0a5d8bf8815cc0814967",
+        "pcd": "15572abf0d7253b04a54615c1ff2aa99bd1ed232032345f6a9744251f0689b1b"
+      },
+      "summary": "ikdtree_geman_mcclure/summary.json"
+    },
+    "ivox_default": {
+      "summary_sha256": "643af84a0ffd831950e1467fcbe0343a53e908f15fa74e5940ee2df102156f58",
+      "backend": "ivox",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        513,
+        1322
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 184,
+      "final_native_size": 12214,
+      "path_length_m": 7.20622,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "ae1ca63e12f4906c152044373aa704b206670246aafd2b91c56ceec6a2b9bff9",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "97c4a288dcfa866aa7a5df30f3443a583dba08a543a844787c6b268757c75f72",
+        "timing": "392a331c5ca98143a44a000312d9b02bbb37f0fc374b51472cc45eec531c750d",
+        "pcd": "c377c201599a7d5d1add2deb1bc3f3b6c5663cd5f9abcd506397f3a0d80d5ce3"
+      },
+      "summary": "ivox_backend_default/summary.json"
+    },
+    "ivox_gm": {
+      "summary_sha256": "a444999e7d154a4bc6ff59d46e7581f481efea3b5a4365df8c1710717a81370e",
+      "backend": "ivox",
+      "observation": "geman_mcclure",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        505,
+        1323
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 177,
+      "final_native_size": 12702,
+      "path_length_m": 7.127287,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "ae1ca63e12f4906c152044373aa704b206670246aafd2b91c56ceec6a2b9bff9",
+        "observation": "89abcb6a0de29373a8f995967896228abb6e1b03927463d1412bd4eb57e07c60",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "2b2f29ee0300f355b6a360ec210db225c9b25844cd32a9e25f01ef2193655606",
+        "timing": "e395473ae1000371a93dad95321ab2b739af0f840052961428f14e5d8a351b94",
+        "pcd": "ed56824610817d4b1da78c3d762e00c435bbf06881c37a82d62e28624fa8ba12"
+      },
+      "summary": "ivox_geman_mcclure/summary.json"
+    },
+    "ig_lio_plane_gm_long": {
+      "summary_sha256": "cc0fb460e8edf42c3bf9002ad4afc7399e0c7ee51d94d28668ff6a4fe2de252a",
+      "backend": "ig_lio_plane",
+      "observation": "geman_mcclure",
+      "binary": "archived_baseline",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12811524000000
+      ],
+      "lidar_imu_counts": [
+        1971,
+        39835
+      ],
+      "output_frames": 1959,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12811.523812
+      ],
+      "effective_constraints": [
+        306,
+        2796
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 342,
+      "final_native_size": 25661,
+      "path_length_m": 125.976562,
+      "accumulated_pcd_points": 20371697,
+      "config_sha256": {
+        "backend": "cef993b2ef5e8da141de62e85e0a552e703ec325067f67a3ea261660df5037f7",
+        "observation": "89abcb6a0de29373a8f995967896228abb6e1b03927463d1412bd4eb57e07c60",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "77bd066506e4bc6511c6309cb7fa9381f0af197ff1df057eff98992571ecd1ca",
+        "timing": "5c6463c3ccb9fcabe217b74385a9de36af71bf6e1aa2eb64cc382d5d46ef3d92",
+        "pcd": "da52c473931d8845e5a9307197e19c39717563594ba7a6126a7465ed7f8c4f8e"
+      },
+      "summary": "ig_lio_plane_gm_supported_window/summary.json"
+    },
+    "bievr_mapping_01_sigma_0.10": {
+      "summary_sha256": "c8be0afb8802bfe497a41bfc2358da06d5700610d0666795d49b4a1a5da8d029",
+      "backend": "bievr",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "x3_mapping_01",
+      "record_window_ns_inclusive": [
+        437607000000,
+        467616000000
+      ],
+      "lidar_imu_counts": [
+        300,
+        7224
+      ],
+      "output_frames": 289,
+      "first_last_stamp_sec": [
+        438.81259,
+        467.61259
+      ],
+      "effective_constraints": [
+        879,
+        3411
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 195,
+      "final_native_size": 6510,
+      "path_length_m": 4.934499,
+      "accumulated_pcd_points": 4190773,
+      "config_sha256": {
+        "backend": "3b91cf4d3362f1ba02f194bcad7d6adca3353f7c568076086526ba4c8e4fddf1",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "bf2c34bc2d6d85ad6fb6d6f45db4562953c96c38add9cf916b9aa6d1d82208f0"
+      },
+      "output_sha256": {
+        "trajectory": "880c2f0630c0f306812f6b2e28f20be3ec133268f1de85188fd17b70311d803d",
+        "timing": "4f4d246658fcbbcdbee3de57824397d04e2b193e28bf2995d59727de63d2aef7",
+        "pcd": "d810ee40ce8883636b074459287e46848d40105c11cd7d5494171c896ba84cff"
+      }
+    },
+    "bievr_mapping_01_sigma_0.05": {
+      "summary_sha256": "55c9d8759e0aa8638253dfa18c968690c4bce6fe61e10a06831cbb4cc53ed26f",
+      "backend": "bievr",
+      "observation": "backend_default",
+      "binary": "archived_baseline",
+      "dataset": "x3_mapping_01",
+      "record_window_ns_inclusive": [
+        437607000000,
+        467616000000
+      ],
+      "lidar_imu_counts": [
+        300,
+        7224
+      ],
+      "output_frames": 289,
+      "first_last_stamp_sec": [
+        438.81259,
+        467.61259
+      ],
+      "effective_constraints": [
+        879,
+        3432
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 135,
+      "final_native_size": 6467,
+      "path_length_m": 4.96885,
+      "accumulated_pcd_points": 4190773,
+      "config_sha256": {
+        "backend": "90ceb68656ec21dce635e8a083d358494b37b1161f470c200b7c90c2ce0f1579",
+        "observation": "9e379b142a5434520c82660f322216dffa24865bd7b83c55358e3d9ff86ff041",
+        "sensor": "bf2c34bc2d6d85ad6fb6d6f45db4562953c96c38add9cf916b9aa6d1d82208f0"
+      },
+      "output_sha256": {
+        "trajectory": "9d62d09a3d8f89729b99ac8eb3135a2e5e989a1235b9f300eaf219f9acaf710f",
+        "timing": "19f15b25650636e798b6939ded0142a45f48b9f45f1bec8d760374e60a76bd9a",
+        "pcd": "bd9e457ec1c6bd12af45ee050271b722658e912523020754440fc4283a56e86d"
+      }
+    },
+    "new_ikdtree_default": {
+      "summary_sha256": "e4e378c3a0db2ff74e32d66c4c14cd9277dd43aa9ec44aa56ffe8a1958e00835",
+      "backend": "ikdtree",
+      "observation": "backend_default",
+      "binary": "genz_increment",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        540,
+        1375
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 221,
+      "final_native_size": 37403,
+      "path_length_m": 7.190353,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "62aa736c670f90d977a73ca40fe44b258980b6a207049a8a1b051cea61a113da",
+        "observation": "00782a4da356d99106feefb0d2246129690646b2579890e04f5e51f3aab2944b",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "32577a0715466fcb02599cc2ee1ff92b3684296baf7c91e44aee06022f13ea87",
+        "timing": "fa416a7cd04f673da5234b672e0c78e3e09f37fa1eac335ff97849cfb29a695f",
+        "pcd": "d86097a0f74418f2b69b3e44b80764f120b29b13891af8f23fcb243e9b519de2"
+      },
+      "summary": "genz_build_ikdtree_backend_default/summary.json"
+    },
+    "new_ikdtree_genz_hybrid": {
+      "summary_sha256": "ddd7db33615918e46a3b9a54351854f1d0456019e18c3e43128b9923433e9251",
+      "backend": "ikdtree",
+      "observation": "genz_hybrid",
+      "binary": "genz_increment",
+      "dataset": "record_01",
+      "record_window_ns_inclusive": [
+        12614334000000,
+        12644334000000
+      ],
+      "lidar_imu_counts": [
+        299,
+        6056
+      ],
+      "output_frames": 287,
+      "first_last_stamp_sec": [
+        12615.699065,
+        12644.323818
+      ],
+      "effective_constraints": [
+        544,
+        1387
+      ],
+      "observations_rejected": 0,
+      "converged_frames": 205,
+      "final_native_size": 41779,
+      "path_length_m": 7.087348,
+      "accumulated_pcd_points": 3072986,
+      "config_sha256": {
+        "backend": "62aa736c670f90d977a73ca40fe44b258980b6a207049a8a1b051cea61a113da",
+        "observation": "a252e397e74926fdf1780804a34a7a496f339f6571f1b425354843e560af0d9b",
+        "sensor": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968"
+      },
+      "output_sha256": {
+        "trajectory": "5c58b0670a25803dbc6c011bebf66b4c055b0f4ede1dab31a3ff4d058ae97db4",
+        "timing": "bd3bf2b19e550f7958327fc298d06298a6556d77fa4525254d499a55cffa318e",
+        "pcd": "c0fb3d633ce19a6ac2b5504f1991c84ecfaba8b5880b8cf8b3937d43b0376291"
+      },
+      "summary": "genz_build_ikdtree_genz_hybrid/summary.json"
+    }
+  },
+  "fixed_window_pairs": {
+    "GM ikdtree": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 0.013726579,
+      "position_difference_max_m": 0.049893097,
+      "position_difference_final_m": 0.04881896,
+      "first_output_index_position_difference_gt_1mm": 1,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "GM ivox": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 0.019092566,
+      "position_difference_max_m": 0.062451128,
+      "position_difference_final_m": 0.03693732,
+      "first_output_index_position_difference_gt_1mm": 3,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "GM i_octree": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 0.109500276,
+      "position_difference_max_m": 0.249812625,
+      "position_difference_final_m": 0.230274123,
+      "first_output_index_position_difference_gt_1mm": 1,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "GM ig_lio_plane short historical": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 0.028525087,
+      "position_difference_max_m": 0.094502375,
+      "position_difference_final_m": 0.006984908,
+      "first_output_index_position_difference_gt_1mm": 2,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "GM ig_lio_plane long": {
+      "paired_frames": 1959,
+      "position_difference_rms_m": 14.103557415,
+      "position_difference_max_m": 27.248225066,
+      "position_difference_final_m": 27.141349667,
+      "first_output_index_position_difference_gt_1mm": 2,
+      "saved_poses_equal_at_output_precision": false,
+      "first_threshold_crossings": [
+        {
+          "position_difference_threshold_m": 0.5,
+          "output_frame": 360,
+          "elapsed_from_first_lidar_sec": 37.177348,
+          "effective_constraints_default_gm": [
+            860,
+            859
+          ]
+        },
+        {
+          "position_difference_threshold_m": 1,
+          "output_frame": 722,
+          "elapsed_from_first_lidar_sec": 73.368067,
+          "effective_constraints_default_gm": [
+            1120,
+            1140
+          ]
+        },
+        {
+          "position_difference_threshold_m": 5,
+          "output_frame": 853,
+          "elapsed_from_first_lidar_sec": 86.471163,
+          "effective_constraints_default_gm": [
+            638,
+            615
+          ]
+        },
+        {
+          "position_difference_threshold_m": 10,
+          "output_frame": 895,
+          "elapsed_from_first_lidar_sec": 90.661979,
+          "effective_constraints_default_gm": [
+            520,
+            494
+          ]
+        },
+        {
+          "position_difference_threshold_m": 20,
+          "output_frame": 1680,
+          "elapsed_from_first_lidar_sec": 169.189722,
+          "effective_constraints_default_gm": [
+            533,
+            512
+          ]
+        }
+      ],
+      "path_length_default_gm_m": [
+        104.619012,
+        125.976562
+      ],
+      "scope": "Position differences at identical output timestamps. Individual residuals, weights and reference truth were not recorded."
+    },
+    "i_octree 8m vs off": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 74.732587559,
+      "position_difference_max_m": 91.236395784,
+      "position_difference_final_m": 86.421052924,
+      "first_output_index_position_difference_gt_1mm": 2,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "i_octree 20m vs off": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 2.051125928,
+      "position_difference_max_m": 4.530188137,
+      "position_difference_final_m": 4.461267945,
+      "first_output_index_position_difference_gt_1mm": 3,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "i_octree 30m vs off": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 0.0,
+      "position_difference_max_m": 0.0,
+      "position_difference_final_m": 0.0,
+      "first_output_index_position_difference_gt_1mm": null,
+      "saved_poses_equal_at_output_precision": true
+    },
+    "BIEVR sigma 0.05m vs 0.10m": {
+      "paired_frames": 289,
+      "position_difference_rms_m": 0.034865401,
+      "position_difference_max_m": 0.055063204,
+      "position_difference_final_m": 0.039168869,
+      "first_output_index_position_difference_gt_1mm": 2,
+      "saved_poses_equal_at_output_precision": false
+    },
+    "GenZ hybrid vs default": {
+      "paired_frames": 287,
+      "position_difference_rms_m": 0.175030901,
+      "position_difference_max_m": 0.396802417,
+      "position_difference_final_m": 0.30199032,
+      "first_output_index_position_difference_gt_1mm": 1,
+      "saved_poses_equal_at_output_precision": false
+    }
+  },
+  "window_8m_first_divergence": {
+    "first_stamp_sec": 12615.699065,
+    "first_frame_constraints_off_on": [
+      1254,
+      1254
+    ],
+    "first_frame_native_size_off_on": [
+      11681,
+      10074
+    ],
+    "second_stamp_sec": 12615.799068,
+    "second_frame_constraints_off_on": [
+      1236,
+      683
+    ],
+    "second_frame_position_difference_m": 0.878386864,
+    "first_accumulated_scan_points": 10420,
+    "first_accumulated_scan_points_outside_8m_box": 942,
+    "scope": "Observed change follows the first retain call. The accumulated scan does not identify the native retained points or the individual correspondences."
+  },
+  "byte_equal_artifacts": {
+    "current_vs_historical_i_octree_no_window": [
+      "trajectory",
+      "accumulated PCD"
+    ],
+    "i_octree_30m_vs_off": [
+      "trajectory",
+      "accumulated PCD"
+    ],
+    "genz_increment_vs_archived_node_with_default_ikdtree": [
+      "trajectory",
+      "accumulated PCD"
+    ]
+  },
+  "remaining": [
+    "i-Octree pre/post-adapter equivalence and fixed-prediction correspondences, retained point sets and residuals in the window divergence.",
+    "A reference measurement for BIEVR height noise calibration, controlled performance, independent truth accuracy and hardware or GUI runs.",
+    "iG-LIO GICP IRLS C++ implementation and full validation, Hybrid measured per-point semantics and category policy, adaptive association.",
+    "LIO-GVM author main at c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e still lacks required headers.",
+    "GenZ runtime effective_points counts paired points in aggregate; classification-specific coverage is from synthetic tests."
+  ],
+  "comparisons_note": "Position differences are Euclidean distances between same-timestamp estimated positions in the respective replay world frames initialized from the same data."
+}
