@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-30",
+  "scope": "ikdtree default and GenZ hybrid observations on the same SOLID IMU-supported window",
+  "production_commit": "c16f538229e66ed02042768eff98c56e75c07754",
+  "node_sha256": "b4e826d01a8f3358d4003715de17e0126d60753e193d5e6d4ffb8bce70ea8d1b",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_genz/20261130_sealed_long1",
+  "scripts": {
+    "replay_sha256": "15559d20e62b8df5a16fa6dd19a70d3e8bd35241fa5da009b9aecc6c40d9f902",
+    "compare_sha256": "4cfc1b2cbf3acd6912cc3fe499dca999ef88e3675450c948d47bef1c49131d2a"
+  },
+  "input": {
+    "bag_sha256": "0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694",
+    "record_window_ns_inclusive": [12614334000000, 12811524000000],
+    "duration_s": 197.190,
+    "rate": 0.5,
+    "messages": {"lidar": 1971, "imu": 39835},
+    "lidar_normalized_sha256": "2be197bb4803704a76db1c87f6617677dad8c19833ac3b712d3f1040eb8c5bd6",
+    "imu_normalized_sha256": "ac67cad15fe252f7a77662356188c4476284d954dce8c1fffc117c20f23857a6"
+  },
+  "outcome": {
+    "input_monitors_match_source_each": true,
+    "natural_eof_and_final_drain_each": true,
+    "node_and_master_exit_codes_each": [0, 0],
+    "output_frames_each": 1959,
+    "last_supported_stamp_ns": 12811523812025,
+    "trajectory_timestamps_match": true,
+    "pcd_points_each": 20371697,
+    "all_pcd_xyz_finite": true,
+    "comparison_sha256": "07bd85ca5ccc4f15863cffcafe3ad3b4ef8c58f32ba5e6ba3c962ff6094534f6",
+    "position_delta_m": {"rms": 1.4318982719196, "peak": 2.6361466772791684, "last": 2.100110699489196, "peak_frame_one_based": 1640}
+  },
+  "profiles": {
+    "backend_default": {
+      "summary_sha256": "2e1219336f507e1fb636ee0665bb124a39b8a1f75691570072ddffd9f47a0e17",
+      "effective_points_min_max": [0, 2847],
+      "zero_effective_points_frames": [669],
+      "observation_rejected": 0,
+      "convergence_marked_frames": 707
+    },
+    "genz_hybrid": {
+      "summary_sha256": "a9f5edb90668bf5ef69c19c6823ee5bcbc31a0ba4951ad82b9921e13449ee9c8",
+      "robust_scale_m": 0.1,
+      "noise_scale_m": 0.1,
+      "effective_points_min_max": [334, 2892],
+      "observation_rejected": 0,
+      "convergence_marked_frames": 1185
+    }
+  },
+  "boundaries": [
+    "Both runs use the same sealed sensor-chain binary before the separate first-point deskew fix.",
+    "Effective points are aggregate counts. Per-class correspondences and observability were not captured. The default diagnostic logged one frame with zero effective points and no rejection flag.",
+    "Pose differences use saved trajectories aligned by timestamp. Independent truth, device and GUI checks, and controlled performance are outside these runs. The two ROS masters ran concurrently."
+  ]
+}

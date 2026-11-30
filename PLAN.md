@@ -16,7 +16,7 @@
 | 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 支持默认点面及可选 `ig_lio_gicp_irls` | GICP 合成测试及同节点 30 秒、197.190 秒回放通过。长窗估计轨迹末端相差 18.48 m，独立精度与噪声标定待验。 |
 | 阶段 6：BIEVR / Hybrid | `bievr` 高度图变体已接入；Hybrid 等待输入 | BIEVR 完成原记录短窗、197.190 秒支持窗及第二条 X3 建图序列短窗。两档高度噪声尺度回放完整，标定与精度待验。Hybrid 等待真实逐点语义和类别策略。 |
 | 阶段 7–8：LIO-GVM 与论文储备 | LIO-GVM 缺作者定制头；论文储备未进入实施 | 前置条件满足前不增加 selector。 |
-| 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 固定输入短窗对照。GenZ 验收见本轮记录，自适应关联待做。 |
+| 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 短窗对照，GenZ 已补 197.190 秒 IMU 支持窗。自适应关联待做。 |
 
 第一类剩余重点是定位 i-Octree 的 Avia 历史崩溃触发链并采集小窗口原生迭代配对，使用参考几何标定 BIEVR 高度噪声，以及采集 iG-LIO GICP 的逐配对残差、信息谱和独立精度证据。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类的自适应关联另行实施。
 
@@ -180,8 +180,9 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 
 - 第一包已接入：默认关闭的 `observation/weight_model=geman_mcclure` 与米制固定尺度；仅四个已核准的共享点面分支可用，默认保留原后端路径。
 - 第二包已接入 `observation/model=genz_hybrid`。用 ikdtree 原生 KNN、邻域 PCA 和分类型对应构建点面 1 行、点点 3 行，通过公共 12 列右扰动映射和 IKFoM 更新。启动时限定 `ikdtree` 与 `weight_model=backend_default`，由混合观测单独计算信息。 [GenZ 适配设计](doc/GENZ_HYBRID_DESIGN.md)
+- 使用 `c16f538` 的同一节点完成 GenZ 与默认观测的 197.190 秒 SOLID 对照。两组各排空 1959 帧，GenZ 每帧 334–2892 个有效点，观测拒绝为零。估计轨迹位置差 RMS 1.432 m，峰值 2.636 m，末端 2.100 m。该轮先于首点重复补偿修复。 [GenZ 长窗验收](doc/workspace/evidence/GENZ_LONG_ACCEPTANCE_20261130.json)
 - 未来的自适应匹配门限独立开关、独立统计状态和重置条件，不由权重选项隐式改变搜索。
-- 完成条件包括兼容组合校验、真实 `boxplus` 逐列 Jacobian oracle、二次型与信息块 oracle、退化边界、失败回滚与写图抑制、启动配置归档和固定输入回归。长序列与精度效果仍需相应数据。 [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+- 已覆盖兼容组合、真实 `boxplus` 逐列 Jacobian、二次型与信息块、退化边界、失败回滚与写图抑制、启动配置归档和固定输入回归。分类对应统计与独立精度仍待验证。 [合成与短窗验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
 ## 7. 共同契约与验证要求
 

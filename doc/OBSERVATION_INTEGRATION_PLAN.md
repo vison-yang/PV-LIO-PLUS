@@ -1,6 +1,6 @@
 # 第二类：观测与权重组件集成方案
 
-2026-11-30，GM 在四个支持的后端均有固定 30 秒输入对照，`ig_lio_plane` 另完成 197.190 秒 IMU 支持窗的 GM 回放。GenZ 混合观测已通过独立选项接入 `ikdtree`。 [集成计划](../PLAN.md) · [本轮验收](workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+2026-11-30，GM 在四个支持的后端均有固定 30 秒输入对照，`ig_lio_plane` 另完成 197.190 秒 IMU 支持窗的 GM 回放。`ikdtree` 的 GenZ 与默认观测在同一 197.190 秒窗口各完整输出 1959 帧。 [集成计划](../PLAN.md) · [短窗验收](workspace/evidence/INTEGRATION_PROGRESS_20261130.json) · [GenZ 长窗验收](workspace/evidence/GENZ_LONG_ACCEPTANCE_20261130.json)
 
 ## 准入与边界
 
