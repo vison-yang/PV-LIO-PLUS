@@ -63,11 +63,11 @@ void pointLidarToIMU(const state_ikfom& state, PointType const* input, PointType
     output->normal_x  = input->normal_x;
 }
 
-/** @brief Buffers a standard PointCloud2 scan after preprocessing. */
+/** @brief 预处理 PointCloud2 并入队，时间回跳时丢弃旧的待同步 LiDAR 帧。 */
 void standard_pcl_cbk(const sensor_msgs::PointCloud2::ConstPtr& msg, double lidar_time_offset, std::mutex& buffer_mutex,
                       std::condition_variable& buffer_condition, std::deque<PointCloudXYZI::Ptr>& lidar_buffer,
-                      std::deque<double>& time_buffer, double& last_timestamp_lidar, int& scan_count,
-                      Preprocess& preprocess)
+                      std::deque<double>& time_buffer, bool& isLidarPushed, double& last_timestamp_lidar,
+                      int& scan_count, Preprocess& preprocess)
 {
     const double timestamp = msg->header.stamp.toSec() + lidar_time_offset;
     std::lock_guard<std::mutex> lock(buffer_mutex);
@@ -75,7 +75,10 @@ void standard_pcl_cbk(const sensor_msgs::PointCloud2::ConstPtr& msg, double lida
     if (timestamp < last_timestamp_lidar)
     {
         ROS_ERROR("lidar loop back, clear buffer");
+        // 点云、帧时标和正在等待 IMU 的帧在同一锁内失效。
         lidar_buffer.clear();
+        time_buffer.clear();
+        isLidarPushed = false;
     }
     PointCloudXYZI::Ptr cloud(new PointCloudXYZI());
     preprocess.process(msg, cloud);
@@ -85,12 +88,13 @@ void standard_pcl_cbk(const sensor_msgs::PointCloud2::ConstPtr& msg, double lida
     buffer_condition.notify_all();
 }
 
-/** @brief Buffers a Livox scan after preprocessing and optional time sync. */
+/** @brief 预处理 Livox 点云并入队，时间回跳时丢弃旧的待同步 LiDAR 帧。 */
 void livox_pcl_cbk(const livox_ros_driver::CustomMsg::ConstPtr& msg, bool time_sync_en, std::mutex& buffer_mutex,
                    std::condition_variable& buffer_condition, std::deque<PointCloudXYZI::Ptr>& lidar_buffer,
-                   std::deque<double>& time_buffer, std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer,
-                   double& last_timestamp_lidar, double last_timestamp_imu, bool& timediff_set,
-                   double& timediff_lidar_wrt_imu, int& scan_count, Preprocess& preprocess)
+                   std::deque<double>& time_buffer, bool& isLidarPushed,
+                   std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer, double& last_timestamp_lidar,
+                   double last_timestamp_imu, bool& timediff_set, double& timediff_lidar_wrt_imu, int& scan_count,
+                   Preprocess& preprocess)
 {
     std::lock_guard<std::mutex> lock(buffer_mutex);
     ++scan_count;
@@ -98,7 +102,10 @@ void livox_pcl_cbk(const livox_ros_driver::CustomMsg::ConstPtr& msg, bool time_s
     if (timestamp < last_timestamp_lidar)
     {
         ROS_ERROR("lidar loop back, clear buffer");
+        // 点云、帧时标和正在等待 IMU 的帧在同一锁内失效。
         lidar_buffer.clear();
+        time_buffer.clear();
+        isLidarPushed = false;
     }
     last_timestamp_lidar = timestamp;
     if (!time_sync_en && std::abs(last_timestamp_imu - last_timestamp_lidar) > 10.0 && !imu_buffer.empty() &&
@@ -149,7 +156,7 @@ void imu_cbk(const sensor_msgs::Imu::ConstPtr& msg_in, bool time_sync_en, double
     buffer_condition.notify_all();
 }
 
-/** @brief Extracts one synchronized LiDAR/IMU measurement group. */
+/** @brief 按帧尾提取同步数据，丢弃没有可用 IMU 的 LiDAR 帧。 */
 bool sync_packages(MeasureGroup& measures, std::deque<PointCloudXYZI::Ptr>& lidar_buffer,
                    std::deque<double>& time_buffer, std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer,
                    bool& lidar_pushed, double& lidar_end_time, double last_timestamp_imu, double& lidar_mean_scantime,
@@ -185,7 +192,8 @@ bool sync_packages(MeasureGroup& measures, std::deque<PointCloudXYZI::Ptr>& lida
     lidar_buffer.pop_front();
     time_buffer.pop_front();
     lidar_pushed = false;
-    return true;
+    // 若队首已晚于帧尾，未来 IMU 留给后续帧。
+    return !measures.imu.empty();
 }
 
 /** @brief Selects the dense or downsampled representation for one frame. */

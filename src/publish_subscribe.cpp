@@ -61,22 +61,24 @@ ros::Publisher& PublishSubscribe::voxel_map_publisher()
     return voxel_map_publisher_;
 }
 
+/** @brief 注册 Livox 点云回调并绑定同步队列状态。 */
 void PublishSubscribe::subscribe_livox(ros::NodeHandle& nh, const Config& config, Preprocess& preprocess)
 {
     lidar_subscriber_ = nh.subscribe<livox_ros_driver::CustomMsg>(
         config.lidar_topic_, 200000, [this, &config, &preprocess](const livox_ros_driver::CustomMsg::ConstPtr& msg) {
             livox_pcl_cbk(msg, config.time_sync_en_, buffer_mutex_, buffer_condition_, lidar_buffer_, time_buffer_,
-                          imu_buffer_, last_timestamp_lidar_, last_timestamp_imu_, timediff_set_,
+                          lidar_pushed_, imu_buffer_, last_timestamp_lidar_, last_timestamp_imu_, timediff_set_,
                           timediff_lidar_wrt_imu_, scan_count_, preprocess);
         });
 }
 
+/** @brief 注册 PointCloud2 回调并绑定同步队列状态。 */
 void PublishSubscribe::subscribe_standard_cloud(ros::NodeHandle& nh, const Config& config, Preprocess& preprocess)
 {
     lidar_subscriber_ = nh.subscribe<sensor_msgs::PointCloud2>(
         config.lidar_topic_, 200000, [this, &config, &preprocess](const sensor_msgs::PointCloud2::ConstPtr& msg) {
             standard_pcl_cbk(msg, config.lidar_time_offset_, buffer_mutex_, buffer_condition_, lidar_buffer_,
-                             time_buffer_, last_timestamp_lidar_, scan_count_, preprocess);
+                             time_buffer_, lidar_pushed_, last_timestamp_lidar_, scan_count_, preprocess);
         });
 }
 

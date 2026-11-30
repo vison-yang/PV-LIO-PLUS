@@ -40,22 +40,20 @@ void RGBpointBodyToWorld(const state_ikfom& state, PointType const* input, Point
 /** @brief Converts a LiDAR point into the IMU body frame. */
 void pointLidarToIMU(const state_ikfom& state, PointType const* input, PointType* output);
 
-/** @brief Buffers a standard PointCloud2 scan after preprocessing. */
 void standard_pcl_cbk(const sensor_msgs::PointCloud2::ConstPtr& msg, double lidar_time_offset, std::mutex& buffer_mutex,
                       std::condition_variable& buffer_condition, std::deque<PointCloudXYZI::Ptr>& lidar_buffer,
-                      std::deque<double>& time_buffer, double& last_timestamp_lidar, int& scan_count,
-                      Preprocess& preprocess);
-/** @brief Buffers a Livox scan after preprocessing and optional time sync. */
+                      std::deque<double>& time_buffer, bool& isLidarPushed, double& last_timestamp_lidar,
+                      int& scan_count, Preprocess& preprocess);
 void livox_pcl_cbk(const livox_ros_driver::CustomMsg::ConstPtr& msg, bool time_sync_en, std::mutex& buffer_mutex,
                    std::condition_variable& buffer_condition, std::deque<PointCloudXYZI::Ptr>& lidar_buffer,
-                   std::deque<double>& time_buffer, std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer,
-                   double& last_timestamp_lidar, double last_timestamp_imu, bool& timediff_set,
-                   double& timediff_lidar_wrt_imu, int& scan_count, Preprocess& preprocess);
+                   std::deque<double>& time_buffer, bool& isLidarPushed,
+                   std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer, double& last_timestamp_lidar,
+                   double last_timestamp_imu, bool& timediff_set, double& timediff_lidar_wrt_imu, int& scan_count,
+                   Preprocess& preprocess);
 /** @brief Buffers a validated IMU sample and applies optional time sync. */
 void imu_cbk(const sensor_msgs::Imu::ConstPtr& msg_in, bool time_sync_en, double timediff_lidar_wrt_imu,
              std::mutex& buffer_mutex, std::condition_variable& buffer_condition,
              std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer, double& last_timestamp_imu);
-/** @brief Extracts one synchronized LiDAR/IMU measurement group. */
 bool sync_packages(MeasureGroup& measures, std::deque<PointCloudXYZI::Ptr>& lidar_buffer,
                    std::deque<double>& time_buffer, std::deque<sensor_msgs::Imu::ConstPtr>& imu_buffer,
                    bool& lidar_pushed, double& lidar_end_time, double last_timestamp_imu, double& lidar_mean_scantime,

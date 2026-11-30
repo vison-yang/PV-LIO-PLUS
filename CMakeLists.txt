@@ -124,6 +124,19 @@ if(CATKIN_ENABLE_TESTING)
     add_dependencies(pv_lio_plus_solid_time_tests ${catkin_EXPORTED_TARGETS})
     target_link_libraries(pv_lio_plus_solid_time_tests ${catkin_LIBRARIES} ${PCL_LIBRARIES})
   endif()
+  catkin_add_gtest(pv_lio_plus_sensor_chain_tests
+    tests/imu_processing_tests.cpp tests/sync_packages_tests.cpp
+    src/imu_processing.cpp src/utils.cpp src/preprocess.cpp)
+  if(TARGET pv_lio_plus_sensor_chain_tests)
+    target_include_directories(pv_lio_plus_sensor_chain_tests BEFORE PRIVATE
+      ${PV_LIO_PLUS_EIGEN_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_dependencies(pv_lio_plus_sensor_chain_tests ${catkin_EXPORTED_TARGETS})
+    # catkin 的 -rdynamic 会保留未调用的地图输出函数；测试只链接传感器链路。
+    target_compile_options(pv_lio_plus_sensor_chain_tests PRIVATE -ffunction-sections)
+    set_target_properties(pv_lio_plus_sensor_chain_tests PROPERTIES
+      LINK_FLAGS "-Wl,--no-export-dynamic,--gc-sections")
+    target_link_libraries(pv_lio_plus_sensor_chain_tests ${catkin_LIBRARIES} ${PCL_LIBRARIES})
+  endif()
   catkin_add_gtest(pv_lio_plus_bievr_map_tests tests/bievr_map_tests.cpp
     include/map_manager/native/bievr/voxel_map.cpp)
   catkin_add_gtest(pv_lio_plus_bievr_observation_tests tests/bievr_observation_tests.cpp src/observation/measurement.cpp)
