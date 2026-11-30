@@ -37,7 +37,6 @@ class Config
     /** @brief Releases backend and preprocessing configuration. */
     ~Config();
 
-    /** @brief Loads all ROS parameters and prepares derived backend values. */
     bool Load(ros::NodeHandle& nh);
 
     /** @brief Returns the configured map-manager settings. */
@@ -85,7 +84,10 @@ class Config
     std::vector<int> layer_size_;
 
     std::string observationWeightModel_ = "backend_default";  ///< 第二类权重组件；默认保留后端行为。
-    double gmScaleM_                    = 0.1;  ///< 固定 GM 尺度，米；不隐式启用自适应匹配门限。
+    double gmScaleM_                    = 0.1;    ///< 固定 GM 尺度，米；不隐式启用自适应匹配门限。
+    bool isGenzHybrid_                  = false;  ///< 显式选择 GenZ 混合观测。
+    double genzScaleM_                  = 0.1;    ///< 固定鲁棒尺度，单位米。
+    double genzSigmaM_                  = 0.1;    ///< 测量标准差，单位米。
 
     // --------------------------------- Noise ----------------------------------
     double ranging_cov_ = 0.0;

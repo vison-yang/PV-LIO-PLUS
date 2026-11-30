@@ -35,4 +35,11 @@ bool RunGuardedUpdate(Filter &filter, bool &isRejected, Update &&update)
     filter.change_P(predictedCov);
     return false;
 }
+
+/** @brief 拒绝的观测帧跳过插入和局部窗口移动，未开启保护的后端照常更新。 */
+template <typename UpdateMap>
+void CommitAcceptedMapUpdate(bool usesGuard, bool isRejected, UpdateMap &&updateMap)
+{
+    if (!usesGuard || !isRejected) std::forward<UpdateMap>(updateMap)();
+}
 }  // namespace pv_lio_plus::observation

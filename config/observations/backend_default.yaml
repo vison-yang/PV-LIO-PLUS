@@ -1,2 +1,3 @@
 observation:
+  model: backend_default
   weight_model: backend_default

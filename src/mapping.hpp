@@ -58,6 +58,7 @@ class Mapping
     Config config_;
 
     // ----------------------------- Observation -------------------------------
+    bool UsesObservationGuard() const;
     static void ObservationModelTrampoline(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModel(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModelVoxelMap(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
@@ -68,6 +69,7 @@ class Mapping
     void ObservationModelRVoxelMap(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModelHVox(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModelBievr(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
+    void ObservationModelGenz(state_ikfom& state, esekfom::dyn_share_datastruct<double>& data);
 
     // ---------------------- Geometry and conversion --------------------------
     void transformLidar2World(const state_ikfom& state, const PointCloudXYZI::Ptr& input_cloud,

@@ -22,6 +22,7 @@ Config::Config() : map_manager_config_(new MapManagerConfig), preprocess_(new Pr
 
 Config::~Config() = default;
 
+/** @brief 读取 ROS 参数，并在创建后端前校验已启用的观测组合。 */
 bool Config::Load(ros::NodeHandle& nh)
 {
     // ---------------------------- Common parameters --------------------------
@@ -166,24 +167,24 @@ bool Config::Load(ros::NodeHandle& nh)
     nh.param<double>("mapping/bievr_huber_delta_m", map_manager_config_->bievrHuberDeltaM_, 0.1);
 
     // 权重组件独立于地图；不支持的组合必须在初始化前拒绝，不能静默忽略。
+    std::string observationModel;
+    nh.param<std::string>("observation/model", observationModel, "backend_default");
     nh.param<std::string>("observation/weight_model", observationWeightModel_, "backend_default");
     nh.param<double>("observation/gm_scale_m", gmScaleM_, 0.1);
+    nh.param<double>("observation/genz_scale_m", genzScaleM_, 0.1);
+    nh.param<double>("observation/genz_sigma_m", genzSigmaM_, 0.1);
     try
     {
-        observation::ValidateWeightConfig(observationWeightModel_, MapTypeName(map_manager_config_->type), gmScaleM_);
+        const auto* backend = MapTypeName(map_manager_config_->type);
+        observation::ValidateObservationModelConfig(observationModel, backend, observationWeightModel_, genzScaleM_,
+                                                    genzSigmaM_);
+        observation::ValidateWeightConfig(observationWeightModel_, backend, gmScaleM_);
     } catch (const std::invalid_argument& error)
     {
         ROS_FATAL("Invalid observation configuration: %s", error.what());
         return false;
     }
-    // 预留接口尚未实现，显式拒绝误配，避免启动后误以为 GenZ 已启用。
-    std::string observationModel;
-    nh.param<std::string>("observation/model", observationModel, "backend_default");
-    if (observationModel != "backend_default")
-    {
-        ROS_FATAL("observation/model is not implemented: %s", observationModel.c_str());
-        return false;
-    }
+    isGenzHybrid_ = observationModel == "genz_hybrid";
 
     // ------------------------------ Noise and output --------------------------
     nh.param<double>("noise_model/ranging_cov", ranging_cov_, 0.02);

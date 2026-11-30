@@ -262,6 +262,49 @@ bool MapManager::FindBievrHeight(const V3D &pointWorld, observation::HeightSampl
     return bievr_ && backend_bievr::Sample(*bievr_, config_, pointWorld, sample);
 }
 
+/** @brief 原生 KNN 候选按严格米制半径筛选，首个结果为最近点；false 表示查询数值无效。 */
+bool MapManager::FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neighbors) const
+{
+    if (config_.type != MapType::IKDTree) throw std::logic_error("raw KNN requires ikdtree");
+    neighbors.clear();
+    const int cntNeighbors = std::max(config_.nearest_point_count, 5);
+    // 原生查询使用 float 坐标及容量为 2*K 的有符号堆。
+    if (!pointWorld.allFinite() || pointWorld.cwiseAbs().maxCoeff() > std::numeric_limits<float>::max() ||
+        cntNeighbors > std::numeric_limits<int>::max() / 2)
+        return false;
+    if (!ikd_tree_) return true;
+
+    PointVector candidates;
+    std::vector<float> nativeDistances;
+    ikd_tree_->Nearest_Search(ToPointType(pointWorld), cntNeighbors, candidates, nativeDistances);
+
+    const double maxRangeSquared = config_.nearest_max_range * config_.nearest_max_range;
+    double closestDistSquared    = maxRangeSquared;
+    std::size_t closestIndex     = 0;
+    neighbors.reserve(candidates.size());
+    // 用未舍入为 float 的世界系查询点复核半径和最近点。
+    for (std::size_t i = 0; i < candidates.size(); ++i)
+    {
+        const auto &candidate = candidates[i];
+        const V3D neighbor(candidate.x, candidate.y, candidate.z);
+        if (!neighbor.allFinite() || !std::isfinite(nativeDistances[i]))
+        {
+            neighbors.clear();
+            return false;
+        }
+        const double distSquared = (pointWorld - neighbor).squaredNorm();
+        if (distSquared >= maxRangeSquared) continue;
+        if (distSquared < closestDistSquared)
+        {
+            closestDistSquared = distSquared;
+            closestIndex       = neighbors.size();
+        }
+        neighbors.push_back(neighbor);
+    }
+    if (!neighbors.empty()) std::swap(neighbors.front(), neighbors[closestIndex]);
+    return true;
+}
+
 /** @brief Constructs an unconfigured map manager. */
 MapManager::MapManager() = default;
 

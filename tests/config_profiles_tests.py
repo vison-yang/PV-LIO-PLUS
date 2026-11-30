@@ -256,8 +256,8 @@ class MapConfigProfileTests(unittest.TestCase):
         self.assert_mapping(self.values(self.load_text("archived.launch", text)), "solid", "ivox")
 
     def test_observation_profiles_stay_independent_and_after_sensor(self):
-        expected = {"backend_default": {"weight_model": "backend_default"},
-                    "geman_mcclure": {"weight_model": "geman_mcclure", "gm_scale_m": 0.1}}
+        expected = {"backend_default": {"model": "backend_default", "weight_model": "backend_default"},
+                    "geman_mcclure": {"model": "backend_default", "weight_model": "geman_mcclure", "gm_scale_m": 0.1}}
         for sensor in SENSORS:
             for backend in GM_BACKENDS:
                 for profile in expected:
@@ -274,6 +274,49 @@ class MapConfigProfileTests(unittest.TestCase):
             values = self.values(self.load_text(f"obs_{profile}.launch", text))
             for key, value in expected[profile].items():
                 self.assertEqual(values[f"/observation/{key}"], value)
+
+    def test_genz_profile_reaches_the_node_and_runner_uses_its_archive(self):
+        expected = {"/observation/model": "genz_hybrid", "/observation/weight_model": "backend_default",
+                    "/observation/genz_scale_m": 0.1, "/observation/genz_sigma_m": 0.1}
+        for wrapper in WRAPPERS:
+            config = self.load(REPO_ROOT / "launch" / wrapper,
+                               (("backend", "ikdtree"), ("observation", "genz_hybrid"), ("rviz", "false")))
+            actual = self.values(config)
+            self.assertEqual(actual["/mapping/map_type"], "ikdtree")
+            self.assertEqual({key: actual[key] for key in expected}, expected)
+
+        run = Path(self._temporary.name) / "genz_run"
+        run.mkdir()
+        source = self._runner.observation_profile_path("genz_hybrid")
+        metadata = self._runner.observation_profile_metadata("genz_hybrid", run)
+        record = metadata["observation_profile"]
+        archive = Path(record["archive"])
+        self.assertEqual(metadata["observation_profile_option"], "genz_hybrid")
+        self.assertEqual(record["source"], str(source))
+        self.assertEqual(archive, run / "observation_config.yaml")
+        self.assertEqual(archive.read_bytes(), source.read_bytes())
+        self.assertEqual(record["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+        sensor = run / "sensor.yaml"
+        sensor.write_text(self.sensor_path("solid").read_text(encoding="utf-8") +
+                          "\nobservation:\n  model: backend_default\n  weight_model: geman_mcclure\n", encoding="utf-8")
+        text = self._runner.launch_text(self.dataset("solid", sensor), "ikdtree", observation_config=archive)
+        self.assertLess(text.index(str(sensor)), text.index(str(archive)))
+        self.assertNotIn(str(source), text)
+        actual = self.values(self.load_text("genz_archive.launch", text))
+        self.assertEqual({key: actual[key] for key in expected}, expected)
+
+    def test_explicit_observation_profiles_can_switch_off_genz(self):
+        sensor = Path(self._temporary.name) / "sensor_with_genz.yaml"
+        sensor.write_text(self.sensor_path("solid").read_text(encoding="utf-8") +
+                          "\nobservation:\n  model: genz_hybrid\n  weight_model: backend_default\n", encoding="utf-8")
+        common = (("sensor_config", sensor), ("backend", "ikdtree"), ("rviz", "false"))
+        launch = REPO_ROOT / "launch/mapping.launch"
+        for profile, model, weight in (("none", "genz_hybrid", "backend_default"),
+                                       ("backend_default", "backend_default", "backend_default"),
+                                       ("geman_mcclure", "backend_default", "geman_mcclure")):
+            actual = self.values(self.load(launch, common + (("observation", profile),)))
+            self.assertEqual(actual["/observation/model"], model)
+            self.assertEqual(actual["/observation/weight_model"], weight)
 
     def test_no_mapping_parameter_is_defined_in_both_sensor_and_backend_yaml(self):
         for sensor in SENSORS:

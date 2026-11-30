@@ -17,4 +17,20 @@ inline void ValidateWeightConfig(const std::string &model, const std::string &ba
     if (!std::isfinite(scaleM) || scaleM <= 0.0)
         throw std::invalid_argument("observation/gm_scale_m must be positive and finite");
 }
+
+/** @brief GenZ 仅支持 ikdtree，测量信息由混合观测统一计算。 */
+inline void ValidateObservationModelConfig(const std::string &model, const std::string &backend,
+                                           const std::string &weightModel, double scaleM, double sigmaM)
+{
+    if (model == "backend_default") return;
+    if (model != "genz_hybrid") throw std::invalid_argument("unknown observation/model: " + model);
+    if (backend != "ikdtree" || weightModel != "backend_default")
+        throw std::invalid_argument("genz_hybrid requires ikdtree and observation/weight_model=backend_default");
+    if (!std::isfinite(scaleM) || scaleM <= 0.0)
+        throw std::invalid_argument("observation/genz_scale_m must be positive and finite");
+    const double variance = sigmaM * sigmaM;
+    if (sigmaM <= 0.0 || !std::isfinite(variance) || variance <= 0.0 || !std::isfinite(1.0 / variance))
+        throw std::invalid_argument(
+            "observation/genz_sigma_m must be positive with finite positive variance and information");
+}
 }  // namespace pv_lio_plus::observation

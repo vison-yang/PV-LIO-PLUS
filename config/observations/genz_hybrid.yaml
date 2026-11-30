@@ -1,0 +1,5 @@
+observation:
+  model: genz_hybrid
+  weight_model: backend_default
+  genz_scale_m: 0.1
+  genz_sigma_m: 0.1

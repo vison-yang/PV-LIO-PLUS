@@ -18,6 +18,7 @@
 // The production translation unit includes the manager implementation for
 // the same reason: imported native headers define non-inline functions.
 #include "map_manager/map_manager.cpp"
+#include "observation/update_guard.h"
 
 namespace
 {
@@ -186,6 +187,84 @@ TEST(PointMapRadius, IvoxSearchesConfiguredGridNeighborhoodRatherThanWholeRadius
     MapManager global_map(config);
     global_map.initialize(points);
     EXPECT_EQ(Search(global_map, query).size(), 1u);
+}
+
+/** @brief 原生 ikdtree KNN 只返回严格半径内的候选，最少查五点且保留近于边界的 double 查询。 */
+TEST(GenzNeighborhood, NativeCountAndStrictRadius)
+{
+    auto config                = Config(MapType::IKDTree);
+    config.nearest_max_range   = 1.0;
+    config.nearest_point_count = 2;
+    MapManager manager(config);
+    std::vector<V3D> neighbors{V3D::Ones()};
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D::Zero(), neighbors));
+    EXPECT_TRUE(neighbors.empty());
+
+    const MapPointList points{Point(0.25, 0, 0),  Point(0, 0.5, 0), Point(0, 0, 0.625),
+                              Point(-0.75, 0, 0), Point(1, 0, 0),   Point(0, 0, -1.125)};
+    manager.initialize(points);
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D::Zero(), neighbors));
+    ASSERT_EQ(neighbors.size(), 4u);
+    EXPECT_TRUE(neighbors.front().isApprox(points.front().point_world));
+
+    config.nearest_max_range = std::nextafter(1.0, 2.0);
+    manager.configure(config);
+    manager.initialize(points);
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D::Zero(), neighbors));
+    EXPECT_EQ(neighbors.size(), 5u);
+
+    config.nearest_max_range = 2.0;
+    manager.configure(config);
+    manager.initialize(points);
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D::Zero(), neighbors));
+    EXPECT_EQ(neighbors.size(), 5u);
+    config.nearest_point_count = 6;
+    manager.configure(config);
+    manager.initialize(points);
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D::Zero(), neighbors));
+    EXPECT_EQ(neighbors.size(), 6u);
+
+    config.nearest_max_range = 1.0;
+    manager.configure(config);
+    manager.initialize({Point(1, 0, 0)});
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D(2, 0, 0), neighbors));
+    EXPECT_TRUE(neighbors.empty());
+    ASSERT_TRUE(manager.FindIkdNeighbors(V3D(std::nextafter(2.0, 1.0), 0, 0), neighbors));
+    ASSERT_EQ(neighbors.size(), 1u);
+    EXPECT_TRUE(neighbors.front().isApprox(V3D(1, 0, 0)));
+    EXPECT_FALSE(manager.FindIkdNeighbors(V3D(std::numeric_limits<double>::infinity(), 0, 0), neighbors));
+    EXPECT_TRUE(neighbors.empty());
+
+    manager.configure(Config(MapType::IVox));
+    EXPECT_THROW(manager.FindIkdNeighbors(V3D::Zero(), neighbors), std::logic_error);
+}
+
+/** @brief 生产提交门挡住 ikdtree 的实际插入和窗口变更，并允许下一有效帧写入。 */
+TEST(GenzMapCommit, RejectsBothInsertionAndWindowMovement)
+{
+    auto config                 = Config(MapType::IKDTree);
+    config.local_window_enabled = true;
+    MapManager manager(config);
+    manager.initialize(Plane());
+    const auto oldPointCount = manager.point_count();
+    const MapPoint addition  = Point(14, 11, 5);
+    const auto updateMap     = [&]() {
+        manager.update({addition});
+        manager.move_window(V3D::Zero(), V3D::Constant(32.0));
+    };
+    std::vector<V3D> neighbors;
+    pv_lio_plus::observation::CommitAcceptedMapUpdate(true, true, updateMap);
+    EXPECT_EQ(manager.point_count(), oldPointCount);
+    EXPECT_FALSE(manager.window().initialized);
+    ASSERT_TRUE(manager.FindIkdNeighbors(addition.point_world, neighbors));
+    EXPECT_TRUE(neighbors.empty());
+
+    pv_lio_plus::observation::CommitAcceptedMapUpdate(true, false, updateMap);
+    EXPECT_GT(manager.point_count(), oldPointCount);
+    EXPECT_TRUE(manager.window().initialized);
+    ASSERT_TRUE(manager.FindIkdNeighbors(addition.point_world, neighbors));
+    ASSERT_EQ(neighbors.size(), 1u);
+    EXPECT_TRUE(neighbors.front().isApprox(addition.point_world));
 }
 
 TEST(PointMapRadius, RejectsInvalidConfigurationBeforeMutatingTheMap)

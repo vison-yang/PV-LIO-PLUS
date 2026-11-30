@@ -89,6 +89,8 @@ class MapManager
 
     bool FindBievrHeight(const V3D &pointWorld, observation::HeightSample &sample) const;
 
+    bool FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neighbors) const;
+
     void clear();
 
     void initialize(const MapPointList &points, const MapUpdateContext &context = MapUpdateContext{});

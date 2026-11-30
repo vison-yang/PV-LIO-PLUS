@@ -80,12 +80,14 @@
 #include <stdexcept>
 #include <system_error>
 #include <thread>
+#include <utility>
 
 #include "imu_processing.hpp"
 #include "map_manager/hvox_observation.h"
 #include "map_manager/map_manager.h"
 #include "map_manager/point_plane_jacobian.h"
 #include "map_manager/r_voxelmap_observation.h"
+#include "observation/genz.h"
 #include "observation/measurement.h"
 #include "observation/update_guard.h"
 #include "preprocess.h"
@@ -964,21 +966,79 @@ void Mapping::ObservationModelBievr(state_ikfom& s, esekfom::dyn_share_datastruc
     res_mean_last_ = total_residual_ / effective_feature_num_;
 }
 
-/**
- * @brief Dispatches the EKF observation model to the selected map backend.
- * @param s Current iterated filter state.
- * @param ekfom_data EKF measurement Jacobian, residual, and weight outputs.
- */
+/** @brief 当前迭代用只读地图重新关联和分类，再以同一位姿及固定对应构建观测。 */
+void Mapping::ObservationModelGenz(state_ikfom& s, esekfom::dyn_share_datastruct<double>& data)
+{
+    effective_feature_num_         = 0;
+    total_residual_                = 0.0;
+    res_mean_last_                 = 0.0;
+    Eigen::Isometry3d worldFromImu = Eigen::Isometry3d::Identity();
+    worldFromImu.linear()          = s.rot.toRotationMatrix();
+    worldFromImu.translation()     = s.pos;
+    Eigen::Isometry3d imuFromLidar = Eigen::Isometry3d::Identity();
+    imuFromLidar.linear()          = s.offset_R_L_I.toRotationMatrix();
+    imuFromLidar.translation()     = s.offset_T_L_I;
+
+    const auto start             = TimingClock::now();
+    const double maxRange        = config_.map_manager_config().nearest_max_range;
+    const double maxRangeSquared = maxRange * maxRange;
+    observation::GenzMatches matches;
+    matches.reserve(feats_undistort_down_->size());
+    std::vector<V3D> neighbors;
+    for (std::size_t i = 0; i < feats_undistort_down_->size(); ++i)
+    {
+        const auto& point = feats_undistort_down_->points[i];
+        observation::GenzMatch match;
+        match.sourceIndex_   = i;
+        match.pointLidar_    = V3D(point.x, point.y, point.z);
+        const V3D pointWorld = worldFromImu * (imuFromLidar * match.pointLidar_);
+        if (!map_manager_->FindIkdNeighbors(pointWorld, neighbors) ||
+            (!neighbors.empty() && !observation::ClassifyGenzMatch(neighbors, maxRangeSquared, match)))
+        {
+            data.valid = false;
+            break;
+        }
+        if (!neighbors.empty()) matches.push_back(match);
+    }
+    search_time_ += ElapsedMilliseconds(start);
+
+    observation::GenzObservationRows rows;
+    if (!data.valid ||
+        !observation::BuildGenzObservation(matches, worldFromImu, imuFromLidar, config_.extrinsic_est_en_,
+                                           config_.genzScaleM_, config_.genzSigmaM_, rows))
+    {
+        data.valid = false;
+        return;
+    }
+    data.h_x               = std::move(rows.jacobian_);
+    data.h                 = std::move(rows.innovation_);
+    data.R                 = std::move(rows.information_);
+    effective_feature_num_ = static_cast<int>(matches.size());
+    total_residual_        = rows.totalResidualM_;
+    res_mean_last_         = total_residual_ / effective_feature_num_;
+}
+
+/** @brief 统一保护适用范围，供线性化校验、帧回滚和时序日志使用。 */
+bool Mapping::UsesObservationGuard() const
+{
+    return config_.isGenzHybrid_ || config_.map_manager_config().type == MapType::BIEVR ||
+           config_.observationWeightModel_ == "geman_mcclure";
+}
+
+/** @brief 调度观测模型，拒绝的迭代使整帧回滚。 */
 void Mapping::ObservationModel(state_ikfom& s, esekfom::dyn_share_datastruct<double>& ekfom_data)
 {
-    const bool usesGuard =
-        config_.map_manager_config().type == MapType::BIEVR || config_.observationWeightModel_ == "geman_mcclure";
+    const bool usesGuard = UsesObservationGuard();
     if (usesGuard && isObservationRejected_)
     {
         ekfom_data.valid = false;
         return;
     }
-    if (config_.map_manager_config().type == MapType::BIEVR)
+    if (config_.isGenzHybrid_)
+    {
+        ObservationModelGenz(s, ekfom_data);
+    }
+    else if (config_.map_manager_config().type == MapType::BIEVR)
     {
         ObservationModelBievr(s, ekfom_data);
     }
@@ -1233,10 +1293,8 @@ void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
                    << geo_quat_.z << ',' << search_time_ << ',' << avg_search_time_ << ',' << eseikf_time_ << ','
                    << avg_eseikf_time_ << ',' << update_time_ << ',' << avg_update_time_ << ',' << total_time_ << ','
                    << avg_total_time_ << ',' << effective_feature_num_ << ',' << map_manager_->size() << ','
-                   << static_cast<int>((config_.map_manager_config().type == MapType::BIEVR ||
-                                        config_.observationWeightModel_ == "geman_mcclure") &&
-                                       isObservationRejected_)
-                   << ',' << map_manager_->revision() << '\n';
+                   << static_cast<int>(UsesObservationGuard() && isObservationRejected_) << ','
+                   << map_manager_->revision() << '\n';
 }
 
 /** @brief Closes the optional timing log once the single-threaded mapping loop stops. */
@@ -1249,7 +1307,7 @@ void Mapping::CloseTimingLog()
     timing_output_path_.clear();
 }
 
-/** @brief Runs the configured ROS mapping loop and persists its outputs. */
+/** @brief 运行 ROS 建图循环，按观测更新结果提交地图并保存输出。 */
 int Mapping::Run()
 {
     ros::NodeHandle nh;
@@ -1364,8 +1422,7 @@ int Mapping::Run()
             if (hvox_observations_) hvox_observations_->BeginFrame();
             search_time_     = 0.;
             const auto t2 = TimingClock::now();
-            const bool usesGuard = config_.map_manager_config().type == MapType::BIEVR ||
-                                   config_.observationWeightModel_ == "geman_mcclure";
+            const bool usesGuard = UsesObservationGuard();
             bool bConverged;
             if (usesGuard)
                 bConverged = observation::RunGuardedUpdate(kf_, isObservationRejected_, [this]() {
@@ -1383,7 +1440,7 @@ int Mapping::Run()
                 });
             else
                 bConverged = kf_.update_iterated_dyn_share_diagonal();
-            eseikf_time_     = ElapsedMilliseconds(t2);
+            eseikf_time_ = ElapsedMilliseconds(t2);
             // Extract the corrected state and update the local map.
             state_point_ = kf_.get_x();
             geo_quat_.x  = state_point_.rot.coeffs()[0];
@@ -1392,7 +1449,7 @@ int Mapping::Run()
             geo_quat_.w  = state_point_.rot.coeffs()[3];
 
             const auto t3 = TimingClock::now();
-            if (!usesGuard || !isObservationRejected_) UpdateMap();
+            observation::CommitAcceptedMapUpdate(usesGuard, isObservationRejected_, [this]() { UpdateMap(); });
             update_time_ = ElapsedMilliseconds(t3);
 
             // std::printf("BA: %.4f %.4f %.4f   \nBG: %.4f %.4f %.4f   \ng: %.4f %.4f %.4f\n",
