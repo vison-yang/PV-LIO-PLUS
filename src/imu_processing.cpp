@@ -1,3 +1,7 @@
+/** @file imu_processing.cpp
+ *  @brief IMU 初始化、状态传播及点云去畸变。
+ */
+
 #include "imu_processing.hpp"
 
 #include <ros/ros.h>
@@ -33,15 +37,19 @@ ImuProcess::~ImuProcess()
 {
 }
 
+/** @brief 清理上一轮初始化和传播留下的 IMU 缓存。 */
 void ImuProcess::Reset()
 {
     // ROS_WARN("Reset ImuProcess");
-    mean_acc         = V3D(0, 0, -1.0);
-    mean_gyr         = V3D(0, 0, 0);
-    angvel_last      = Zero3d;
-    imu_need_init_   = true;
-    start_timestamp_ = -1;
-    init_iter_num    = 1;
+    mean_acc    = V3D(0, 0, -1.0);
+    mean_gyr    = V3D(0, 0, 0);
+    angvel_last = Zero3d;
+    acc_s_last  = Zero3d;
+
+    imu_need_init_       = true;
+    start_timestamp_     = -1;
+    init_iter_num        = 1;
+    last_lidar_end_time_ = 0.0;
     v_imu_.clear();
     IMUpose.clear();
     last_imu_.reset(new sensor_msgs::Imu());
@@ -153,6 +161,7 @@ void ImuProcess::IMU_init(const MeasureGroup& meas, esekfom::esekf<state_ikfom, 
     last_imu_ = meas.imu.back();
 }
 
+/** @brief 将 IMU 状态传播至雷达帧尾，并把有效点补偿到帧尾坐标系。 */
 void ImuProcess::UndistortPcl(const MeasureGroup& meas, esekfom::esekf<state_ikfom, 12, input_ikfom>& kf_state,
                               PointCloudXYZI& pcl_out)
 {
@@ -197,9 +206,6 @@ void ImuProcess::UndistortPcl(const MeasureGroup& meas, esekfom::esekf<state_ikf
             0.5 * (head->linear_acceleration.y + tail->linear_acceleration.y),
             0.5 * (head->linear_acceleration.z + tail->linear_acceleration.z);
 
-        // fout_imu << setw(10) << head->header.stamp.toSec() - first_lidar_time << " " << angvel_avr.transpose() << " "
-        // << acc_avr.transpose() << endl;
-
         acc_avr = acc_avr * G_m_s2 / mean_acc.norm();  // - state_inout.ba;
 
         if (head->header.stamp.toSec() < last_lidar_end_time_)
@@ -240,7 +246,12 @@ void ImuProcess::UndistortPcl(const MeasureGroup& meas, esekfom::esekf<state_ikf
     last_imu_            = meas.imu.back();
     last_lidar_end_time_ = pcl_end_time;
 
-    /*** undistort each lidar point (backward propagation) ***/
+    // 空点云也要传播到帧尾，供下一帧继续积分。
+    if (pcl_out.empty())
+    {
+        return;
+    }
+
     auto it_pcl = pcl_out.points.end() - 1;
     for (auto it_kp = IMUpose.end() - 1; it_kp != IMUpose.begin(); it_kp--)
     {
@@ -280,6 +291,7 @@ void ImuProcess::UndistortPcl(const MeasureGroup& meas, esekfom::esekf<state_ikf
     }
 }
 
+/** @brief 在初始化完成后传播同步 IMU，并输出去畸变点云。 */
 void ImuProcess::Process(const MeasureGroup& meas, esekfom::esekf<state_ikfom, 12, input_ikfom>& kf_state,
                          PointCloudXYZI::Ptr cur_pcl_un_)
 {
@@ -312,8 +324,9 @@ void ImuProcess::Process(const MeasureGroup& meas, esekfom::esekf<state_ikfom, 1
             Q.block<3, 3>(6, 6).diagonal() = cov_bias_gyr;
             Q.block<3, 3>(9, 9).diagonal() = cov_bias_acc;
 
+            // 首轮传播从初始化的最后一条实际 IMU 采样起算。
+            last_lidar_end_time_ = last_imu_->header.stamp.toSec();
             ROS_INFO("IMU Initial Done");
-            fout_imu.open(DEBUG_FILE_DIR("imu.txt"), ios::out);
         }
 
         return;

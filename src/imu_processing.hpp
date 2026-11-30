@@ -1,3 +1,7 @@
+/** @file imu_processing.hpp
+ *  @brief IMU 状态传播和点云去畸变接口。
+ */
+
 #ifndef IMU_PROCESSING_HPP
 #define IMU_PROCESSING_HPP
 
@@ -5,12 +9,11 @@
 #include <sensor_msgs/Imu.h>
 
 #include <deque>
-#include <fstream>
 #include <vector>
 
 #include "use-ikfom.hpp"
 
-/// *************IMU Process and undistortion
+/** @brief 管理跨雷达帧的 IMU 初始化、传播与点云去畸变。 */
 class ImuProcess
 {
 public:
@@ -31,7 +34,6 @@ public:
     Eigen::Matrix<double, 12, 12> Q;
     void Process(const MeasureGroup &meas, esekfom::esekf<state_ikfom, 12, input_ikfom> &kf_state, PointCloudXYZI::Ptr pcl_un_);
 
-    ofstream fout_imu;
     V3D cov_acc;
     V3D cov_gyr;
     V3D cov_acc_scale;
@@ -56,8 +58,8 @@ private:
     V3D mean_acc;
     V3D mean_gyr;
     V3D angvel_last;
-    V3D acc_s_last;
-    double last_lidar_end_time_;
+    V3D acc_s_last              = V3D::Zero();  ///< 上一次传播的世界系加速度，单位 m/s²。
+    double last_lidar_end_time_ = 0.0;          ///< 滤波状态的时间锚，单位秒。
     int init_iter_num   = 1;
     bool b_first_frame_ = true;
     bool imu_need_init_ = true;
