@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-30",
+  "scope": "Empty scan propagation, LiDAR/IMU synchronization and shared sensor-chain regression",
+  "base_commit": "4fc3448036d2e8792713ee7f857416e467c4e9dc",
+  "code_commits": [
+    "405951f197c1f38cbd50377cd128480336f7a882",
+    "c16f538229e66ed02042768eff98c56e75c07754"
+  ],
+  "build": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_sensor_chain/20261130_round1/build",
+    "node_sha256": "b4e826d01a8f3358d4003715de17e0126d60753e193d5e6d4ffb8bce70ea8d1b",
+    "node_incremental_build_exit_code": 0,
+    "node_ldd_r_missing_libraries_or_symbols": 0,
+    "final_ctest_log": "ctest_final.log",
+    "gtest_cases_by_target": {"sensor_chain": 6, "r_voxelmap": 12, "ig_lio_gicp": 7},
+    "failures_in_final_run": 0,
+    "sanitizer_enabled": false,
+    "notes": [
+      "The GICP oracle binary was reused. The sensor-chain and R-VoxelMap test targets were built incrementally.",
+      "The first test build retained an unused map output symbol under -rdynamic; test-only linker flags were corrected.",
+      "An earlier sensor-chain test with one late point exposed a separate repeated-deskew defect. The final tests for this change set use a scan-start point to cover empty-scan behavior independently. The failing run is preserved in ctest.log."
+    ]
+  },
+  "avia": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_empty_cloud/20261130_round1",
+    "bag_sha256": "583157ac009286374b5c1648fd11f42ec755525d43fe34f62de187c8ffde5a73",
+    "record_window_ns": {
+      "start": 1608799589684113877,
+      "lidar_end_inclusive": 1608799599684113877,
+      "imu_end_inclusive": 1608799599734113877
+    },
+    "playback_rate": 0.25,
+    "windowed_map": false,
+    "input_count": {"lidar": 1001, "imu": 2029},
+    "input_normalized_sha256": {
+      "lidar": "f2d89d0e67167564efa1e75fcac6516f405d5d69d7782a0ba5008ffad231e3e1",
+      "imu": "81b8b2c104c2f7f10ac1355a8b511ae154c66fc375651265f3d59397a343f642"
+    },
+    "empty_scan": {"header_ns": 301809280860, "raw_xyz_all_zero": 2400, "valid_points": 0},
+    "baseline_node_sha256": "ef4391678072106aa4532d435ed877879fce31c871ea3416f2e553c68d5e8da8",
+    "baseline_runs": [
+      {"run": "baseline_1", "natural_eof": true, "odometry_rows": 899, "shutdown_wrapper_exit": -2},
+      {"run": "baseline_2", "natural_eof": false, "odometry_rows": 705, "node_signal": 11, "elf_offset": "0x16f892", "symbol": "i_octree_native::Octree::Impl::knn_search"},
+      {"run": "baseline_3", "natural_eof": true, "odometry_rows": 899, "node_exit": 0, "master_exit": 0}
+    ],
+    "fixed_runs": ["fixed_1", "fixed_2", "fixed_3"],
+    "fixed_runs_reached_eof_and_drained": true,
+    "fixed_node_exit_codes": [0, 0, 0],
+    "fixed_master_exit_codes": [0, 0, 0],
+    "fixed_frames_each": {"total": 899, "before_empty": 701, "after_empty": 198, "last_stamp_ns": 303799323345},
+    "fixed_normalized_odometry_messages_equal_to_baseline_3_each": 899,
+    "equal_accumulated_pcd_points": 1255940,
+    "equal_accumulated_pcd_sha256": "c1158eb44d9cbe4ad2d4c25898d1391348e3f579a6572774df28023bbd638705",
+    "critical_audit_sha256": "f27824be11e91c002246a3314f2f629ba2ab9410c9f3dcd337f8622178567fc2",
+    "comparison_sha256": [
+      "fca54f6ffcdeae983583101362a95d0cb5e190e70afe87b684fcf8d323939b82",
+      "a74be3dd5a5d1eb139df14903271ee6061bf78256ec58d2984b0ae0cd941bc54",
+      "a5858c603ccd4f4e7ff3f592acbcdf1414307361cd94b6c052874067a025028a"
+    ]
+  },
+  "solid_gicp": {
+    "summary_path": "/home/yxy/output/agent/pv_lio_plus_sensor_chain/20261130_round1/solid_gicp/summary.json",
+    "summary_sha256": "3258a1548c57f8e9d0e3fb4e595fc05b924796d98fb5e44aae04672a1221599a",
+    "profile": "ig_lio_gicp_irls",
+    "input_count": {"lidar": 299, "imu": 6056},
+    "output_frames": 287,
+    "selected_window_natural_eof_and_final_drain": true,
+    "node_exit": 0,
+    "master_exit": 0,
+    "saved_outputs_byte_equal_to_pre_fix_reference": true,
+    "trajectory_sha256": "27bac84b3840b3b9b70136accb9c13da3c915dec5b12d9146ef38437f42c7a05",
+    "pcd_sha256": "5491c4f443281b001d32167463315378b7f2d1af490808d47454304154446bcf"
+  },
+  "boundaries": [
+    "The invalid empty-cloud iterator is proven in source. The trigger chain of the intermittent i-Octree crash remains unresolved.",
+    "The independent input monitors match the reference message hashes. The available subscriber statistics cover only part of the window.",
+    "The rollback regression verifies pending LiDAR queue consistency for both callbacks. It does not establish full sensor clock reset and estimator reinitialization."
+  ]
+}

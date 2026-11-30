@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-30",
+  "scope": "First native i-Octree map retention and a fixed-query reference on the next scan of SOLID record 01",
+  "node_sha256": "b4e826d01a8f3358d4003715de17e0126d60753e193d5e6d4ffb8bce70ea8d1b",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_window_probe/20261130_round1",
+  "script": {
+    "path": "/home/yxy/src/scripts/agent/pv_lio_octree_window_probe.py",
+    "sha256": "173d23c62674ded93f541434f7376c4ea8f3a67e6455cdf0e1b3f7d8e1a9665d"
+  },
+  "input": {
+    "record_window_ns_inclusive": [12614334000000, 12615804000000],
+    "playback_rate": 0.5,
+    "lidar_messages": 14,
+    "imu_messages": 291,
+    "lidar_normalized_sha256": "9ac0277844bf039757cb434b1eb2114486968c471a3116013d8c872f797edbec",
+    "imu_normalized_sha256": "1d62352b5dffbc0839ace83cb55108c5d8229246bf69d02b2ec4055a5e470660"
+  },
+  "replay": {
+    "both_reached_natural_eof_and_drained": true,
+    "node_and_master_exit_codes": [0, 0],
+    "output_frames_per_run": 2,
+    "output_stamps_ns": [12615699065223, 12615799068307],
+    "first_frame_odometry_equal": true,
+    "topics": ["/Laser_map", "/cloud_registered_lidar"],
+    "axes": ["window_off", "window_half_extent_8_m"],
+    "first_native_snapshot_sizes": [11681, 10074],
+    "second_native_snapshot_sizes": [12918, 10536],
+    "first_frame_effective_points": [1254, 1254],
+    "second_frame_effective_points": [1236, 683],
+    "second_frame_registered_lidar_xyz_equal": true,
+    "off_summary_sha256": "ae1b2b4bcc8449e809abfdafd4282d309c87165f0adee21ceb801efe266f8a57",
+    "on_summary_sha256": "34659ed6b85c456fcc5159522f389265d6a480fb5b8908f528482fa49487a00c"
+  },
+  "offline_reference": {
+    "first_native_snapshot_equals_closed_box_multiset": true,
+    "first_frame_window_center_m": [0.004340543399010784, 0.012092229751634534, -0.005929420327650651],
+    "query_pose": "Second frame corrected odometry with window off, applied to both evaluations",
+    "query_count": 1237,
+    "neighbor_radius_m": 5.0,
+    "plane_support_threshold_m": 0.1,
+    "fifth_neighbor_in_radius": [1237, 672],
+    "accepted_least_squares_planes": [1236, 671],
+    "summary_sha256": "37f084a10cbd4991bbe34e85e1df2d0af413cdbe544ef0ef816753ead94463ef",
+    "neighbor_indices_and_signed_residuals_sha256": "4d0e5ee84cfefa77194553aa585b970a40365dd3af7a6976726691e23077957d"
+  },
+  "boundaries": [
+    "Both captures use the first two output frames. The published map is the native snapshot after insertion and window retention.",
+    "The offline reference uses SciPy cKDTree and NumPy least squares. Actual predicted poses and native per-iteration correspondences were not recorded.",
+    "The comparison tests the retained set and local geometric support, with no independent truth or controlled performance measurement."
+  ]
+}
