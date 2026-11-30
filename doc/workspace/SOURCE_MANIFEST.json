@@ -153,8 +153,11 @@
       "runtime_validation_record": "doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json",
       "frames": 287,
       "pre_post_refactor_bitwise_equivalence": false,
+      "historical_adapter_ab_record": "doc/workspace/evidence/I_OCTREE_ADAPTER_AB_20261130.json",
+      "sensor_chain_regression_record": "doc/workspace/evidence/SENSOR_CHAIN_FIX_20261130.json",
       "controlled_performance_ab": false,
-      "window_enabled_runtime_tested": false,
+      "window_enabled_runtime_tested": true,
+      "window_validation_record": "doc/workspace/evidence/I_OCTREE_WINDOW_PROBE_20261130.json",
       "storage_ownership": "MapManager"
     }
   },

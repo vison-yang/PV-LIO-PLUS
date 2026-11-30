@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-30",
+  "scope": "Single compensation of the earliest LiDAR point across IMU intervals",
+  "code_commit": "dde05367ec154e3c4fc2f6d6c091e6f87ed23bdd",
+  "production_reference_commit": "c16f538229e66ed02042768eff98c56e75c07754",
+  "node_sha256": "9f2ea3586d871baf95f2ff9dd54e4f85abeed2193535a6daaa4795640801f046",
+  "reference_node_sha256": "b4e826d01a8f3358d4003715de17e0126d60753e193d5e6d4ffb8bce70ea8d1b",
+  "build": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_sensor_chain/20261130_round2/build",
+    "incremental_targets": ["pv_lio_plus_node", "pv_lio_plus_sensor_chain_tests"],
+    "ldd_r_passed": true,
+    "ctest_targets_passed": 3,
+    "gtest_cases_passed": 25,
+    "sanitizer_enabled": false
+  },
+  "synthetic_case": {
+    "point_offset_s": 0.1875,
+    "valid_interval_head_offset_s": 0.125,
+    "correct_deskew_yaw_rad": -0.25,
+    "previous_repeated_deskew_yaw_rad": -0.5625,
+    "tested_with_fresh_and_reused_cloud": true
+  },
+  "avia": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_empty_cloud/20261130_round2",
+    "reference_run": "/home/yxy/output/agent/pv_lio_plus_empty_cloud/20261130_round1/fixed_1",
+    "replays": 2,
+    "input_count_each": {"lidar": 1001, "imu": 2029},
+    "input_hashes_and_effective_parameters_equal_to_reference": true,
+    "natural_eof_and_final_drain_each": true,
+    "node_and_master_exit_codes_each": [0, 0],
+    "output_frames_each": 899,
+    "output_frames_after_empty_each": 198,
+    "last_stamp_ns": 303799323345,
+    "repeat_odometry_sha256": "cd8b565707d75e6abfae5f92087f8b04ce67501808ac0c429c5477d63422cea1",
+    "repeat_accumulated_pcd_points": 1255940,
+    "repeat_accumulated_pcd_sha256": "bb7c656ca89dd59445256df8052d8a6848ffbbfe8acaaa8e0d1527c22aeccc61",
+    "position_delta_to_reference_m_each": {"median": 0.4305421936580507, "p95": 0.4377442973860151, "peak": 0.43902688096473846},
+    "orientation_delta_to_reference_rad_each": {"median": 0.03229532677747404, "p95": 0.03521515515045135, "peak": 0.11132332020175721},
+    "summary_sha256": [
+      "6fa4171f6f888fb8bf1231ab93b9341e4c3fe48eea02f612d5a9a61f63f34663",
+      "cce2b8788dab5527fb3cdd510990f59f848d4b42cf5a6d3eb303bf555117189a"
+    ],
+    "comparison_sha256": [
+      "e9d239717ed91cb245e1ccfc29f1bdd022e358e24aa9eb053e7893d3cc069ccd",
+      "7af85e80994a2635c30006d04be51f390aa41cb5119b84d077dfebfc0191344d"
+    ]
+  },
+  "solid_gicp": {
+    "summary_path": "/home/yxy/output/agent/pv_lio_plus_sensor_chain/20261130_round2/solid_gicp/summary.json",
+    "summary_sha256": "d1baef9a93a8835e2be059a33d0cd3755445a6fdbcdcee8ced8e41828bb9747c",
+    "input_count": {"lidar": 299, "imu": 6056},
+    "output_frames": 287,
+    "node_and_master_exit_codes": [0, 0],
+    "natural_eof_and_final_drain": true,
+    "observation_rejected": 0,
+    "position_delta_to_reference_m": {"rms": 0.0058294308939242645, "peak": 0.031221661775120448, "last": 0.005656091318216131},
+    "trajectory_sha256": "9623e8e481d4135b8ae21210b6d9699c485e18c16c42010af87c1e17a35ecf74",
+    "pcd_sha256": "765cea878537cab76b19103ee539d35336f96ade04be471193175cebeb8ed732"
+  },
+  "boundaries": [
+    "The known failure and fixed test use the same late first-point timing, with expected yaw from the valid interpolation segment.",
+    "Avia uses full-precision Odometry. SOLID position deltas use saved six-decimal trajectories. Both are closed-loop estimate differences without independent truth."
+  ]
+}
