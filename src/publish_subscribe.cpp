@@ -5,6 +5,8 @@
 
 #include "publish_subscribe.hpp"
 
+#include <cstdio>
+
 #include "preprocess.h"
 #include "utils.hpp"
 
@@ -82,10 +84,12 @@ void PublishSubscribe::subscribe_standard_cloud(ros::NodeHandle& nh, const Confi
         });
 }
 
+/** @brief 注册 IMU 订阅，记录过滤前节点收到的消息数。 */
 void PublishSubscribe::subscribe_imu(ros::NodeHandle& nh, const Config& config)
 {
     imu_subscriber_ = nh.subscribe<sensor_msgs::Imu>(
         config.imu_topic_, 200000, [this, &config](const sensor_msgs::Imu::ConstPtr& msg) {
+            ++cntImuReceived_;
             imu_cbk(msg, config.time_sync_en_, timediff_lidar_wrt_imu_, buffer_mutex_, buffer_condition_, imu_buffer_,
                     last_timestamp_imu_);
         });
@@ -155,10 +159,16 @@ void PublishSubscribe::PublishMapSnapshot(const PointCloudXYZI& map_cloud, doubl
     publish_map_snapshot(map_publisher_, map_cloud, stamp);
 }
 
+/** @brief 保存结果并输出节点接收和同步队列统计。 */
 void PublishSubscribe::SaveResults(const Config& config, MapType map_type)
 {
     save_results(converged_count_, not_converged_count_, poses_, config.root_dir_, map_type, config.pcd_save_en_,
                  *pcl_wait_save_);
+
+    // 回调与同步均由单线程执行；队列只包含已收到且尚未消费的 LiDAR 帧。
+    std::printf("PV_LIO_INPUT_SUMMARY lidar_received=%d imu_received=%zu pending_lidar=%zu\n", scan_count_,
+                cntImuReceived_, lidar_buffer_.size());
+    std::fflush(stdout);
 }
 
 }  // namespace pv_lio_plus

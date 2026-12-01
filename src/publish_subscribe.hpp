@@ -71,7 +71,6 @@ class PublishSubscribe
     /** @brief Publishes a local-map snapshot after optional plane visualization. */
     void PublishMapSnapshot(const PointCloudXYZI& map_cloud, double stamp);
 
-    /** @brief Saves trajectory and pending point-cloud results after shutdown. */
     void SaveResults(const Config& config, MapType map_type);
 
    private:
@@ -81,7 +80,6 @@ class PublishSubscribe
     /** @brief Registers a standard PointCloud2 subscriber. */
     void subscribe_standard_cloud(ros::NodeHandle& nh, const Config& config, Preprocess& preprocess);
 
-    /** @brief Registers the IMU subscriber. */
     void subscribe_imu(ros::NodeHandle& nh, const Config& config);
 
     /** @brief Advertises all mapping output topics. */
@@ -113,6 +111,7 @@ class PublishSubscribe
     double lidar_mean_scantime_    = 0.0;
     int scan_num_                  = 0;
     int scan_count_                = 0;
+    std::size_t cntImuReceived_    = 0;  // IMU 回调入口数，包含被过滤的消息。
     MeasureGroup measures_;
 
     nav_msgs::Path path_;
