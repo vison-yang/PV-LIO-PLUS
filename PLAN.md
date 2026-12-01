@@ -24,7 +24,7 @@
 
 11 月 30 日补做的局部窗口、GM、BIEVR 独立序列和 GenZ 验收分别记录所用二进制、配置与检查结果。测试数据入口、标定和用法在本机 `~/src/lio_map_ws/AGENTS.md`。 [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
-全量建图批测以集成完成为启动条件。25 条建图序列与 17 组现有合法配置组成 425 个候选任务。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
+现有 11 个地图后端的集成按阶段完成，进入全量建图批测。Hybrid 和 LIO-GVM 的前置资料继续按各自条目跟踪。25 条建图序列与 17 组现有兼容配置组成 425 个任务，分话题支持窗合计约 33.06 小时的 1 倍速、单进程输入时长。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
 
 已有的 20 条 bag 已完成全袋时间预检，按每条序列标定生成候选外参和回放窗。按 SOLID 点时标与过滤条件估算，有 7 条序列在起始处各有一帧的帧尾早于首样本，前期尾帧初筛发现的两条各有 4 帧帧尾晚于末样本。后续节点回放核对实际同步排空与输出。 [逐序列预检证据](doc/workspace/evidence/MAPPING_EXISTING_BAGS_PREFLIGHT_20261201.json)
 
