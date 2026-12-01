@@ -136,6 +136,7 @@ void IgGicpObservation::BeginFrame(const IgGicpCloud &undistorted, const IgGicpC
 {
     sources_.clear();
     targets_.clear();
+    pairs_.clear();
     diagnostics_     = {};
     targetGridSizeM_ = targetGridSizeM;
     sources_.reserve(registration.size());
@@ -205,9 +206,11 @@ void IgGicpObservation::BeginFrame(const IgGicpCloud &undistorted, const IgGicpC
 
 /** @brief 每次迭代重查首个有效格，第四次起应用几何门限；任一有效对应恰好产生三行。 */
 bool IgGicpObservation::Evaluate(const Eigen::Isometry3d &worldFromImu, const Eigen::Isometry3d &imuFromLidar,
-                                 bool estimateExtrinsics, const IgGicpGridQuery &query, int minRows, IgGicpRows &rows)
+                                 bool estimateExtrinsics, const IgGicpGridQuery &query, int minRows, IgGicpRows &rows,
+                                 bool collectPairs)
 {
     rows = {};
+    pairs_.clear();
     ++diagnostics_.cntCallbacks_;
     diagnostics_.cntTargetInsufficient_ = 0;
     diagnostics_.cntTargetInvalid_      = 0;
@@ -217,8 +220,10 @@ bool IgGicpObservation::Evaluate(const Eigen::Isometry3d &worldFromImu, const Ei
     if (!worldFromImu.matrix().allFinite() || !imuFromLidar.matrix().allFinite() || minRows <= 0) return false;
 
     IgGicpMatch match;
+    Vector3d pointWorld;  // 访问器在本次查询内同步读取同一个点。
     std::vector<IgGicpBlock, Eigen::aligned_allocator<IgGicpBlock>> blocks;
     blocks.reserve(sources_.size());
+    if (collectPairs) pairs_.reserve(sources_.size());
     const ig_lio_native::GridCandidateVisitor visit = [&](const ig_lio_native::GridCandidate &candidate) {
         if (candidate.count_ < g_minSupport)
         {
@@ -253,6 +258,10 @@ bool IgGicpObservation::Evaluate(const Eigen::Isometry3d &worldFromImu, const Ei
             return false;
         }
         blocks.push_back(block);
+        // 使用本次查询点和实际命中格，索引顺序与观测块相同。
+        if (collectPairs)
+            pairs_.push_back({match.sourceIndex_, match.targetKey_, match.pointLidar_, match.centroidWorld_,
+                              pointWorld - match.centroidWorld_, block.squaredDistance_});
         return true;
     };
 
@@ -260,16 +269,20 @@ bool IgGicpObservation::Evaluate(const Eigen::Isometry3d &worldFromImu, const Ei
     {
         const auto &source = sources_[i];
         if (!source.shape_) continue;
-        match.sourceIndex_        = i;
-        match.pointLidar_         = source.point_;
-        match.shapeLidar_         = *source.shape_;
-        const Vector3d pointWorld = worldFromImu * (imuFromLidar * source.point_);
+        match.sourceIndex_ = i;
+        match.pointLidar_  = source.point_;
+        match.shapeLidar_  = *source.shape_;
+        pointWorld         = worldFromImu * (imuFromLidar * source.point_);
         if (!query(pointWorld, visit)) ++diagnostics_.cntNumericRejected_;
     }
 
     diagnostics_.cntCorrespondences_ = blocks.size();
     const auto cntRows               = static_cast<Eigen::Index>(blocks.size()) * 3;
-    if (cntRows < minRows) return false;
+    if (cntRows < minRows)
+    {
+        pairs_.clear();
+        return false;
+    }
     rows.jacobian_.resize(cntRows, 12);
     rows.innovation_.resize(cntRows);
     rows.information_.resize(cntRows);
@@ -288,5 +301,11 @@ bool IgGicpObservation::Evaluate(const Eigen::Isometry3d &worldFromImu, const Ei
 const IgGicpDiagnostics &IgGicpObservation::Diagnostics() const
 {
     return diagnostics_;
+}
+
+/** @brief 返回最近一次有效且开启采集的回调对应，可按顺序与观测行配对。 */
+const IgGicpPairs &IgGicpObservation::Pairs() const
+{
+    return pairs_;
 }
 }  // namespace pv_lio_plus::observation

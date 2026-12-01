@@ -94,6 +94,9 @@ class Mapping
     void OpenTimingLog();
     void WriteTimingLog(double lidar_end_time, bool converged);
     void CloseTimingLog();
+    void OpenIgGicpPairLog();
+    void WriteIgGicpPairLog(const esekfom::dyn_share_datastruct<double>& data);
+    void CloseIgGicpPairLog();
 
     // ---------------------------- Sensor lifecycle ----------------------------
     bool first_scan_         = true;
@@ -142,6 +145,10 @@ class Mapping
     double avg_total_time_        = 0.0;
     std::ofstream timing_output_;
     std::string timing_output_path_;
+    std::ofstream igGicpPairOutput_;
+    std::size_t cntIgGicpPairsWritten_ = 0;
+    double igGicpPairStampSec_         = 0.0;
+    bool shouldLogIgGicpPairs_         = false;
     PointCloudXYZI::Ptr feats_with_correspondence_{new PointCloudXYZI()};
 
     static Mapping* active_instance_;

@@ -95,7 +95,7 @@ $$
 
 1. **固定地图的数值参照。** 先实现只读取体素统计的对应查询及独立数值参照。以同一组源点、质心、两侧矩阵、位姿及候选次序比对 $r,\Sigma,s,g,H_{\rm author}$ 和 IRLS 信息块。覆盖中心优先、目标替补、格边界与哈希碰撞、统计与存点分离、达到阈值后的统计冻结、LRU 逐出、源支持 5/6 个格、目标支持 5/6 点。几何用例包括离轴平面、重复且共线、最小谱重根、远原点、非有限值、奇异及近奇异输入。用真实 `boxplus` 对 12 列做中心差分，固定对应及 $\Sigma$，覆盖非恒等旋转、非零杆臂和外参开关。用非对角 $\Sigma$ 和零误差、门限附近、大残差检验白化目标、梯度、信息块及二阶项与 IRLS 的差值。 [现有地图用例](../tests/ig_lio_tests.cpp)
 2. **公共滤波实验入口。** 以 `observation/model=ig_lio_gicp_irls` 配合 `mapping/map_type=ig_lio_plane` 和 `observation/weight_model=backend_default` 显式启用。使用同一地图实例，GM 的逐标量权重与三维 Huber 互斥。每次观测回调用当前状态重查，逐个源点取格序中第一个通过双侧支持、分解及几何门限的候选，组装三行。几何门限从本帧第四次回调起生效。预设在地图初始化后的 20 个点面更新帧结束后切换，`observation/ig_gicp_preheat_frames` 可显式修改。切换后的稀疏帧由统一帧级保护处理。 [配置入口](../src/config.cpp) · [观测配置](../config/observations/ig_lio_gicp_irls.yaml)
-3. **有效行和失败生命周期。** 至少 23 行是现有密集更新分支的前置条件，三行一组至少需 8 个有效对应。有效点统计按对应数，标量行数另记。少行、观测非法或任意一次线性化失败时，恢复本帧 IMU 预测的 $x,P$，照常输出该预测并跳过本帧地图写入。对仍有足够行但方向覆盖有限的场景，另外记录 LiDAR 直接作用的位姿 $6\times6$ 信息块的缩放谱和点的空间分布。比较时固定平移尺度为 $1\,\mathrm{m}$、旋转尺度为 $1\,\mathrm{rad}$，并报告固定外参的结果。正定形状产生的切向弱约束和 IMU 先验都可能掩盖场景几何退化。测试至少覆盖 7/8 对应、后续迭代失效回滚、预测态输出、地图修订号保持和下一帧恢复。 [现有求解分支](../include/IKFoM_toolkit/esekfom/esekfom.hpp#L2202-L2209) · [帧级保护](../include/observation/update_guard.h)
+3. **有效行和失败生命周期。** GICP 帧级保护要求至少 23 行，三行一组至少需 8 个有效对应。有效点统计按对应数，标量行数另记。少行、观测非法或任意一次线性化失败时，恢复本帧 IMU 预测的 $x,P$，照常输出该预测并跳过本帧地图写入。共享稠密求解在先验正定、观测信息为正对角时可处理任意正行数。对仍有足够行但方向覆盖有限的场景，记录 LiDAR 直接作用的位姿 $6\times6$ 信息块和点的空间分布。比较时固定平移尺度为 $1\,\mathrm{m}$、旋转尺度为 $1\,\mathrm{rad}$，并报告固定外参的结果。正定形状产生的切向弱约束和 IMU 先验都可能掩盖场景几何退化。测试覆盖 7/8 对应、后续迭代失效回滚、预测态输出、地图更新保护和下一帧恢复。 [求解代码](../include/IKFoM_toolkit/esekfom/esekfom.hpp) · [帧级保护](../include/observation/update_guard.h)
 4. **受限 A/B。** 合成验收通过后，在同一 SOLID 输入上先做 30 秒配对，再走已知有完整 IMU 支持的 197.190 秒窗口。锁定输入、二进制与配置身份，固定采样、初始地图策略、外参、地图参数、预热界限和输出起止。端到端 A/B 对比两种观测及其闭环地图演进，固定地图的参照实验用于隔离单次线性化。逐帧记录源/目标支持拒绝、谱拒绝、几何门限、对应数、标量行数、残差分位、位姿信息谱、观测拒绝、地图修订、处理耗时及输出完整性。增益和形状/门限标定须另有可重复的对照与独立序列。精度需独立真值，性能需相同条件下重复测量。 [现有 SOLID 回归窗口与证据边界](workspace/evidence/MAP_ACCEPTANCE_20261117.json)
 
 ## 本轮核验
@@ -105,3 +105,25 @@ $$
 实现后以同一节点验证点面和 GICP。30 秒窗各 287 帧，前 20 帧保存位姿相同。第 21 帧起 GICP 使用 711–2862 行观测，对应 237–954 个匹配点，零观测拒绝。合成用例用真实 `boxplus` 复核 Jacobian，并验证少行时回滚及下一帧恢复。运行日志已记录支持数、门限拒绝和观测行数，残差分位、位姿信息谱及空间覆盖仍待采集。 [合成用例](../tests/ig_lio_gicp_tests.cpp) · [同节点验证](workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
 
 197.190 秒支持窗中，两组各输出 1959 帧。GICP 从第 21 帧起运行 1939 帧，每帧 153–1184 对且无观测拒绝。以同时间戳对齐后，估计位置差 RMS 为 10.92 m，峰值为 18.65 m，末端为 18.48 m。默认点面的保存轨迹与累计 PCD 和历史默认权重结果字节一致。两组隔离 ROS master 的回放有时间重叠，计时仅供查看。 [长窗验收](workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
+
+## 逐配对采集
+
+在已加载 `ig_lio_gicp_irls` 的 ROS 参数上叠加以下配置。起止为同步 LiDAR 帧尾绝对秒，采集窗口左闭右开。示例覆盖 SOLID 记录 01 的第 248–250 个输出帧。 [采集窗的历史时序](workspace/evidence/IG_LIO_GICP_TIMING_AUDIT_20261130.json)
+
+```yaml
+logging:
+  ig_gicp_pairs_en: true
+  ig_gicp_pairs_start_sec: 12640.358341
+  ig_gicp_pairs_end_sec: 12640.6583905
+  ig_gicp_pairs_max_pairs: 20000
+```
+
+开关默认关闭。CSV 写入 `output/root_dir` 下的 `pv_lio_ig_lio_plane_gicp_pairs.csv`。按 `(frame,pass,iteration)` 分组，`frame` 与 timing CSV 同号，`pass` 为 1，`iteration` 从 1 开始。`callback_pairs` 是整组行数。剩余配额不足时跳过整组并记录警告。帧最终被拒绝时，已通过行校验的较早回调仍可能出现在文件中，可与 timing 的 `observation_rejected` 对照。
+
+每行包含源点、目标格及质心、米制世界系残差、白化创新 $h_j$、实际三行 Jacobian $H_j$ 和共享信息权重 $w_j$。按回调计算
+
+$$
+Q=\sum_j w_j H_j^\mathsf{T}H_j,\qquad b=\sum_j w_j H_j^\mathsf{T}h_j .
+$$
+
+前六列对应世界系位置和 IMU 姿态右扰动，后六列对应外参右转与 IMU 系平移。`~/src/scripts/agent/pv_lio_gicp_pair_spectrum.py` 读取逐配对 CSV、timing CSV 和新 JSON 输出路径，检查回调完整性并给出 $Q$、$b$、米制残差分位和位姿子块特征值。该谱只包含本次线性化的观测信息，解读时还需考虑列尺度、先验和实际运动方向。

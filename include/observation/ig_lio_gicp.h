@@ -52,6 +52,21 @@ struct IgGicpRows
     Eigen::VectorXd information_;
 };
 
+/** @brief 可选诊断的对应几何，与送入 IKFoM 的每三行一一对应。 */
+struct IgGicpPair
+{
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+    std::size_t sourceIndex_;
+    ig_lio_native::CellKey targetKey_;
+    Eigen::Vector3d pointLidar_;
+    Eigen::Vector3d centroidWorld_;
+    Eigen::Vector3d residualWorldM_;
+    double squaredDistance_;
+};
+
+using IgGicpPairs = std::vector<IgGicpPair, Eigen::aligned_allocator<IgGicpPair>>;
+
 /** @brief 源侧为单帧统计，目标侧及对应数为最后一次实际线性化统计。 */
 struct IgGicpDiagnostics
 {
@@ -78,9 +93,10 @@ class IgGicpObservation
                     double targetGridSizeM);
 
     bool Evaluate(const Eigen::Isometry3d &worldFromImu, const Eigen::Isometry3d &imuFromLidar, bool estimateExtrinsics,
-                  const IgGicpGridQuery &query, int minRows, IgGicpRows &rows);
+                  const IgGicpGridQuery &query, int minRows, IgGicpRows &rows, bool collectPairs = false);
 
     const IgGicpDiagnostics &Diagnostics() const;
+    const IgGicpPairs &Pairs() const;
 
    private:
     /** @brief 注册点及其 LiDAR 系形状；空形状无法进入对应搜索。 */
@@ -96,5 +112,6 @@ class IgGicpObservation
     std::unordered_map<ig_lio_native::CellKey, std::optional<Eigen::Matrix3d>, ig_lio_native::CellKeyHash> targets_;
     double targetGridSizeM_ = 0.0;
     IgGicpDiagnostics diagnostics_;
+    IgGicpPairs pairs_;  ///< 仅在诊断时间窗内收集，下一次线性化前清空。
 };
 }  // namespace pv_lio_plus::observation

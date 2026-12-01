@@ -76,6 +76,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <mutex>
 #include <stdexcept>
 #include <system_error>
@@ -1036,7 +1037,7 @@ void Mapping::ObservationModelIgGicp(const state_ikfom& s, esekfom::dyn_share_da
         [this](const V3D& point, const ig_lio_native::GridCandidateVisitor& visitor) {
             return map_manager_->VisitIgLioCandidates(point, visitor);
         },
-        state_ikfom::DOF, rows);
+        state_ikfom::DOF, rows, shouldLogIgGicpPairs_);
     search_time_ += ElapsedMilliseconds(start);
     effective_feature_num_ = static_cast<int>(igGicpObservation_->Diagnostics().cntCorrespondences_);
     if (!data.valid) return;
@@ -1124,6 +1125,7 @@ void Mapping::ObservationModel(state_ikfom& s, esekfom::dyn_share_datastruct<dou
         ROS_WARN_THROTTLE(1.0, "Observation update rejected (invalid or fewer than %d rows); map update skipped",
                           state_ikfom::DOF);
     }
+    if (isIgGicpActive_ && shouldLogIgGicpPairs_ && ekfom_data.valid) WriteIgGicpPairLog(ekfom_data);
 }
 
 /** @brief Builds the initial local map after EKF initialization. */
@@ -1355,6 +1357,105 @@ void Mapping::CloseTimingLog()
     timing_output_path_.clear();
 }
 
+/** @brief 启用后在本次结果目录生成诊断表，保留 double 的往返精度。 */
+void Mapping::OpenIgGicpPairLog()
+{
+    if (!config_.isIgGicpPairLogEnabled_) return;
+    cntIgGicpPairsWritten_ = 0;
+    const auto stem        = result_file_stem(MapTypeName(config_.map_manager_config().type));
+    const auto path        = std::filesystem::path(config_.root_dir_) / (stem + "_gicp_pairs.csv");
+
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    if (error)
+    {
+        ROS_WARN("Cannot create GICP pair log directory for %s: %s", path.c_str(), error.message().c_str());
+        return;
+    }
+    auto& output = igGicpPairOutput_;
+    output.imbue(std::locale::classic());
+    output.open(path, std::ios::out | std::ios::trunc);
+    if (!output.is_open())
+    {
+        ROS_WARN("Cannot open GICP pair log: %s", path.c_str());
+        return;
+    }
+
+    output << std::setprecision(std::numeric_limits<double>::max_digits10)
+           << "frame,stamp_sec,pass,iteration,callback_pairs,source_index,target_key_x,target_key_y,target_key_z,"
+           << "source_lidar_x_m,source_lidar_y_m,source_lidar_z_m,target_world_x_m,target_world_y_m,target_world_z_m,"
+           << "residual_world_x_m,residual_world_y_m,residual_world_z_m,h_0,h_1,h_2,squared_distance,information";
+    for (int row = 0; row < 3; ++row)
+        for (int col = 0; col < 12; ++col) output << ",h_x_" << row << '_' << col;
+    output << '\n';
+    if (!output.flush())
+    {
+        ROS_WARN("Cannot write GICP pair log header: %s", path.c_str());
+        CloseIgGicpPairLog();
+        return;
+    }
+    ROS_INFO("GICP pair log: %s, LiDAR end time [%.17g, %.17g), up to %d pairs", path.c_str(),
+             config_.igGicpPairStartSec_, config_.igGicpPairEndSec_, config_.maxIgGicpPairs_);
+}
+
+/** @brief 按回调整组输出已校验的观测行；配额不能截断单次线性化。 */
+void Mapping::WriteIgGicpPairLog(const esekfom::dyn_share_datastruct<double>& data)
+{
+    const auto& pairs    = igGicpObservation_->Pairs();
+    const auto iteration = igGicpObservation_->Diagnostics().cntCallbacks_;
+    const auto frame     = scan_total_count_ + 1;
+    const auto maxPairs  = static_cast<std::size_t>(config_.maxIgGicpPairs_);
+    if (pairs.size() > maxPairs - cntIgGicpPairsWritten_)
+    {
+        ROS_WARN("GICP pair log limit: wrote %zu pairs, skipping frame %zu iteration %zu (%zu pairs)",
+                 cntIgGicpPairsWritten_, frame, iteration, pairs.size());
+        CloseIgGicpPairLog();
+        return;
+    }
+
+    auto& output           = igGicpPairOutput_;
+    const auto writeTriple = [&output](const auto& vector) {
+        for (int axis = 0; axis < 3; ++axis) output << ',' << vector[axis];
+    };
+    for (std::size_t i = 0; i < pairs.size(); ++i)
+    {
+        const auto& pair    = pairs[i];
+        const auto firstRow = static_cast<Eigen::Index>(i) * 3;
+        // 当前每帧只有一次 IKFoM 更新；迭代号是从 1 开始的真实 GICP 回调计数。
+        output << frame << ',' << igGicpPairStampSec_ << ",1," << iteration << ',' << pairs.size() << ','
+               << pair.sourceIndex_;
+        writeTriple(pair.targetKey_);
+        writeTriple(pair.pointLidar_);
+        writeTriple(pair.centroidWorld_);
+        writeTriple(pair.residualWorldM_);
+        writeTriple(data.h.segment<3>(firstRow));
+        output << ',' << pair.squaredDistance_ << ',' << data.R(firstRow);
+        for (Eigen::Index row = 0; row < 3; ++row)
+            for (Eigen::Index col = 0; col < data.h_x.cols(); ++col) output << ',' << data.h_x(firstRow + row, col);
+        output << '\n';
+    }
+    if (!output.flush())
+    {
+        ROS_WARN("Cannot write GICP pair log at frame %zu iteration %zu", frame, iteration);
+        CloseIgGicpPairLog();
+        return;
+    }
+
+    cntIgGicpPairsWritten_ += pairs.size();
+    if (cntIgGicpPairsWritten_ == maxPairs)
+    {
+        ROS_INFO("GICP pair log limit reached: wrote %zu pairs", cntIgGicpPairsWritten_);
+        CloseIgGicpPairLog();
+    }
+}
+
+/** @brief 停止采集并释放诊断文件，后续回调无需存储对应的额外字段。 */
+void Mapping::CloseIgGicpPairLog()
+{
+    shouldLogIgGicpPairs_ = false;
+    if (igGicpPairOutput_.is_open()) igGicpPairOutput_.close();
+}
+
 /** @brief 运行 ROS 建图循环，按观测更新结果提交地图并保存输出。 */
 int Mapping::Run()
 {
@@ -1388,6 +1489,7 @@ int Mapping::Run()
         hvox_observations_.reset();
     if (config_.isIgGicpIrls_) igGicpObservation_ = std::make_unique<observation::IgGicpObservation>();
     OpenTimingLog();
+    OpenIgGicpPairLog();
 
     down_size_filter_surf_.setLeafSize(config_.filter_size_surf_min_, config_.filter_size_surf_min_,
                                        config_.filter_size_surf_min_);
@@ -1480,6 +1582,9 @@ int Mapping::Run()
             const auto t2 = TimingClock::now();
             if (isIgGicpActive_)
             {
+                shouldLogIgGicpPairs_ = igGicpPairOutput_.is_open() && lidar_end_time >= config_.igGicpPairStartSec_ &&
+                                        lidar_end_time < config_.igGicpPairEndSec_;
+                if (shouldLogIgGicpPairs_) igGicpPairStampSec_ = lidar_end_time;
                 // 源形状只在帧首生成，并与排序后的注册点索引对齐。
                 igGicpObservation_->BeginFrame(*feats_undistort_, *feats_undistort_down_,
                                                down_size_filter_surf_.getLeafSize()[0],
@@ -1560,6 +1665,7 @@ int Mapping::Run()
 
     // 5. Persist trajectory and point-cloud results after shutdown.
     CloseTimingLog();
+    CloseIgGicpPairLog();
     publish_subscribe_.SaveResults(config_, config_.map_manager_config().type);
     return 0;
 }

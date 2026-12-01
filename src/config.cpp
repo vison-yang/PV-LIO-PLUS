@@ -5,7 +5,10 @@
 
 #include "config.hpp"
 
+#include <xmlrpcpp/XmlRpcValue.h>
+
 #include <algorithm>
+#include <cmath>
 #include <exception>
 
 #include "map_manager/map_manager.h"
@@ -205,6 +208,34 @@ bool Config::Load(ros::NodeHandle& nh)
     nh.param<int>("pcd_save/interval", pcd_save_interval_, -1);
     nh.param<bool>("logging/timing_en", timing_log_en_, false);
     nh.param<std::string>("logging/timing_path", timing_log_path_, std::string());
+    nh.param<bool>("logging/ig_gicp_pairs_en", isIgGicpPairLogEnabled_, false);
+    if (isIgGicpPairLogEnabled_)
+    {
+        if (!isIgGicpIrls_)
+        {
+            ROS_FATAL("logging/ig_gicp_pairs_en requires observation/model=ig_lio_gicp_irls");
+            return false;
+        }
+        if (!nh.getParam("logging/ig_gicp_pairs_start_sec", igGicpPairStartSec_) ||
+            !nh.getParam("logging/ig_gicp_pairs_end_sec", igGicpPairEndSec_) || !std::isfinite(igGicpPairStartSec_) ||
+            !std::isfinite(igGicpPairEndSec_) || igGicpPairStartSec_ < 0.0 || igGicpPairEndSec_ <= igGicpPairStartSec_)
+        {
+            ROS_FATAL("GICP pair logging requires finite 0 <= ig_gicp_pairs_start_sec < ig_gicp_pairs_end_sec");
+            return false;
+        }
+
+        maxIgGicpPairs_ = 20000;
+        XmlRpc::XmlRpcValue maxPairs;
+        if (nh.getParam("logging/ig_gicp_pairs_max_pairs", maxPairs))
+        {
+            if (maxPairs.getType() != XmlRpc::XmlRpcValue::TypeInt || static_cast<int>(maxPairs) <= 0)
+            {
+                ROS_FATAL("logging/ig_gicp_pairs_max_pairs must be a positive integer");
+                return false;
+            }
+            maxIgGicpPairs_ = static_cast<int>(maxPairs);
+        }
+    }
     // 实验可显式隔离输出，避免覆盖编译时目录中的已有地图和轨迹。
     nh.param<std::string>("output/root_dir", root_dir_, root_dir_);
     if (root_dir_.empty())

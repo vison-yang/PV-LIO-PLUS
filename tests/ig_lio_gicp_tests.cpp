@@ -295,28 +295,51 @@ TEST(IgGicpFrame, CountsOccupiedCellsAndRerunsSearchWithFourthCallbackGate)
     IgGicpRows rows;
     const auto pose = Isometry3d::Identity();
     observation.BeginFrame(raw, registration, 1.0f, 1.0);
-    EXPECT_FALSE(observation.Evaluate(pose, pose, false, query, 3, rows));
+    EXPECT_FALSE(observation.Evaluate(pose, pose, false, query, 3, rows, true));
+    EXPECT_TRUE(observation.Pairs().empty());
     EXPECT_EQ(observation.Diagnostics().cntSourceInsufficient_, 1U);
     EXPECT_EQ(cntQueries, 0U);
 
     raw.push_back(CloudPoint(-0.5f, -0.5f, 0.5f));
     observation.BeginFrame(raw, registration, 1.0f, 1.0);
     ASSERT_TRUE(observation.Evaluate(pose, pose, false, query, 3, rows));
+    EXPECT_TRUE(observation.Pairs().empty());
     EXPECT_EQ(observation.Diagnostics().cntTargetInsufficient_, 1U);
     EXPECT_NEAR(rows.innovation_.squaredNorm(), 1.0 / 2.001, 1e-12);
     ASSERT_TRUE(map.AddCloud({center.back()}));
 
     observation.BeginFrame(raw, registration, 1.0f, 1.0);
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 2; ++i)
     {
         ASSERT_TRUE(observation.Evaluate(pose, pose, false, query, 3, rows));
         EXPECT_NEAR(rows.innovation_.squaredNorm(), 0.375 * 0.375 / 0.003, 1e-10);
         EXPECT_EQ(observation.Diagnostics().cntGateRejected_, 0U);
     }
-    ASSERT_TRUE(observation.Evaluate(pose, pose, false, query, 3, rows));
+    const auto rowsWithoutPairs = rows;
+    ASSERT_TRUE(observation.Evaluate(pose, pose, false, query, 3, rows, true));
+    EXPECT_TRUE(rows.jacobian_.isApprox(rowsWithoutPairs.jacobian_, 0.0));
+    EXPECT_TRUE(rows.innovation_.isApprox(rowsWithoutPairs.innovation_, 0.0));
+    EXPECT_TRUE(rows.information_.isApprox(rowsWithoutPairs.information_, 0.0));
+    ASSERT_EQ(observation.Pairs().size(), 1U);
+    const ig::CellKey centerKey{0, 0, 0};
+    EXPECT_EQ(observation.Pairs().front().sourceIndex_, 0U);
+    EXPECT_EQ(observation.Pairs().front().targetKey_, centerKey);
+    EXPECT_TRUE(observation.Pairs().front().pointLidar_.isApprox(Vector3d::Constant(0.5), 0.0));
+    EXPECT_TRUE(observation.Pairs().front().centroidWorld_.isApprox(Vector3d(0.5, 0.5, 0.875), 0.0));
+    EXPECT_TRUE(observation.Pairs().front().residualWorldM_.isApprox(Vector3d(0.0, 0.0, -0.375), 0.0));
+    EXPECT_DOUBLE_EQ(observation.Pairs().front().squaredDistance_, rows.innovation_.squaredNorm());
+
+    ASSERT_TRUE(observation.Evaluate(pose, pose, false, query, 3, rows, true));
     EXPECT_NEAR(rows.innovation_.squaredNorm(), 1.0 / 2.001, 1e-12);
     EXPECT_EQ(observation.Diagnostics().cntGateRejected_, 1U);
     EXPECT_EQ(cntQueries, 5U);
+    ASSERT_EQ(observation.Pairs().size(), 1U);
+    const ig::CellKey neighborKey{1, 0, 0};
+    EXPECT_EQ(observation.Pairs().front().targetKey_, neighborKey);
+    EXPECT_TRUE(observation.Pairs().front().residualWorldM_.isApprox(-Vector3d::UnitX(), 0.0));
+    EXPECT_FALSE(observation.Evaluate(pose, pose, false, query, 4, rows, true));
+    EXPECT_EQ(observation.Diagnostics().cntCorrespondences_, 1U);
+    EXPECT_TRUE(observation.Pairs().empty());
 }
 
 /** @brief 在真实 IKFoM 的第二次线性化丢掉一个对应，其他观测仍走生产装配。 */
