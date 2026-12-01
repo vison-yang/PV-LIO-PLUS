@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-01",
+  "source_commit": "0dba2bb4d232870440700d980545b2cf5ed88ddc",
+  "node_sha256": "d80b4a98038054b1c34b7a216a93e404a430d7af82d9697e798b3fc208e99f1a",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_gicp_timing/20261201_long_windows1",
+  "runner_sha256": "970c271a2c6e6fe84bf4c2b36a94d239a66b5bee29cb61f481c6467839776240",
+  "record_window_ns_inclusive": [
+    12614334000000,
+    12811524000000
+  ],
+  "rate": 0.5,
+  "inputs_per_run": {
+    "lidar": 1971,
+    "imu": 39835
+  },
+  "odometry_frames_each": 1959,
+  "final_stamp_ns": 12811523812025,
+  "natural_eof_and_final_odometry_each": true,
+  "node_and_master_exit_codes_each": [
+    0,
+    0
+  ],
+  "observation_rejections_each": 0,
+  "summaries_sha256": {
+    "default": "9efc35c5f96864a044aec0ec5262ea497f912a449945ca74e42803bfa2e8e188",
+    "minimum_support": "dc794342abf493bed9f21028533c0e0f715bd5724174312f06a30062728bcdca",
+    "peak_delta": "714b93c033afc0d69b9c734a278093a7919198e899affb748bdddd1fe4ed39eb"
+  },
+  "gicp_trajectory_and_pcd_byte_equal_across_two_capture_windows": true,
+  "capture_windows_selected_from_previous_binary": {
+    "minimum_support": {
+      "window_sec": [
+        12697.5567945,
+        12697.8553485
+      ],
+      "frames": [
+        820,
+        821,
+        822
+      ],
+      "callbacks": 15,
+      "pairs": 2735,
+      "rank_each": 6,
+      "raw_m_rad_condition_min_max": [
+        2066.330116242231,
+        2558.252910320449
+      ],
+      "final_callback_pair_counts": [
+        181,
+        164,
+        202
+      ],
+      "final_callback_residual_p95_m": [
+        0.32549602619997564,
+        0.3282473826467821,
+        0.30404963325784207
+      ],
+      "pair_csv_sha256": "e528abcb814ae40fdd4d83fbebdb56ce373cac189484cc99e10d10f6393e4401",
+      "spectrum_sha256": "e54330dceffd2d8276424845bb981d3e367b2efbf92d7cd7d7afe0051f5df3bf"
+    },
+    "peak_delta": {
+      "window_sec": [
+        12790.4738095,
+        12790.7739125
+      ],
+      "frames": [
+        1749,
+        1750,
+        1751
+      ],
+      "callbacks": 15,
+      "pairs": 3645,
+      "rank_each": 6,
+      "raw_m_rad_condition_min_max": [
+        74.02422495478999,
+        107.13855808286485
+      ],
+      "final_callback_pair_counts": [
+        244,
+        246,
+        239
+      ],
+      "final_callback_residual_p95_m": [
+        0.36790876772096187,
+        0.36343987526829724,
+        0.3760937416367664
+      ],
+      "pair_csv_sha256": "5fb0c194d4eeca502f4173d7caafe8f9dfce9b3e9193c6a15d9c152d7faab23b",
+      "spectrum_sha256": "980a761bae1faf81a6cc45c6e1c84a7ed1b00fb05fcb6f4d4f9558f6aae0a0e5"
+    }
+  },
+  "position_delta_m_same_timestamp": {
+    "rms": 18.23891865220692,
+    "peak": 32.731734786740326,
+    "last": 30.721878798378807
+  },
+  "current_peak_and_minimum_support": {
+    "peak_frame": 1729,
+    "peak_capture_window_sec": [
+      12788.373814999999,
+      12788.67381
+    ],
+    "min_support_frame": 974,
+    "min_support_pairs": 144,
+    "minimum_support_capture_window_sec": [
+      12712.8383325,
+      12713.136785499999
+    ]
+  },
+  "timing_audit_sha256": "19f1e3de4c0a7001b29346d90e71d011dba133ebe8e50bbddff035c0f559e089",
+  "boundaries": [
+    "A default run and two GICP runs on the same build, with isolated ROS masters and matching payload checks. Capture windows use events from the previous binary.",
+    "Condition numbers use the 6x6 pose block of each observation-only linearization, with translation in metres and rotation in radians and fixed extrinsics. They show local conditioning. Whole-trajectory error, causal attribution and controlled runtime are outside this experiment."
+  ]
+}
