@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-01",
+  "configuration_source_commit": "0dba2bb4d232870440700d980545b2cf5ed88ddc",
+  "status": "input_and_export_prepared_no_matrix_runs",
+  "workspace_manifests_sha256": {
+    "pv_lio_plus_mapping_datasets_20261201.json": "576986e3b18987e4f4be13fe71990705b0ff61e2849f0350d4c5535227bc9084",
+    "pv_lio_plus_mapping_batch_plan_20261201.json": "6c9c28043e4a36f648d291e89f69b9a58a31e66047bcc43957beef199d98dd29",
+    "pv_lio_plus_mapping_tail_probe_20261201.json": "1c7e3b6cf62532fb4b0cc66f4d48798deeed08a9dc4b7183c4fcfbf5bb54b307"
+  },
+  "catalog_counts": {
+    "marked_entries_including_duplicates": 37,
+    "unique_marked_sequences": 35,
+    "included_original_dir_exists": 25,
+    "included_calibration_file_exists": 25,
+    "included_existing_bag_metadata_checked": 20,
+    "included_bag_not_found": 5,
+    "excluded_missing_original_dir": 10
+  },
+  "matrix_profiles": 17,
+  "matrix_jobs": 425,
+  "jobs_with_existing_bags_before_full_preflight": 340,
+  "raw_tail_coverage_probe": {
+    "bag_count": 20,
+    "success": 20,
+    "covered": 18,
+    "not_covered": 2,
+    "failed": 0
+  },
+  "export_smoke": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_mapping_export/20261201_round1",
+    "script_sha256": "13e7533a23a466ed7e2bf9bb62318eec090fe9ca26166593ee2006574f694da4",
+    "leaf_m": 0.2,
+    "source_points": 3072986,
+    "exported_xyz_intensity_centroids": 13551,
+    "trajectory_rows": 287,
+    "saved_trajectory_byte_equal_to_source": true,
+    "files_sha256": {
+      "map.pcd": "d024bb68c1d9383682cb93983b1b638f593f12d9d0f5af28c6d255b893ae7d84",
+      "run.log": "b09b72bbdcb140c73b6832f8ae6ed81de5737d88ef40b937608d371f902bf048",
+      "trajectory.txt": "9623e8e481d4135b8ae21210b6d9699c485e18c16c42010af87c1e17a35ecf74"
+    },
+    "synthetic_negative_voxels_and_truncated_input_checks_passed": true
+  },
+  "scope": [
+    "The export smoke uses a saved integration run, with no new matrix replay. The 0.2 m value is the smoke-test leaf size.",
+    "The bag-tail check uses the maximum finite raw point timestamp of the last LiDAR record and the last IMU header. Full timestamp integrity, processing filters, and the IMU-supported replay window need per-sequence verification."
+  ]
+}

@@ -18,11 +18,13 @@
 | 阶段 7–8：LIO-GVM 与论文储备 | LIO-GVM 缺作者定制头；论文储备未进入实施 | 前置条件满足前不增加 selector。 |
 | 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 短窗对照，GenZ 已补 197.190 秒 IMU 支持窗。自适应关联待做。 |
 
-第一类剩余重点是定位 i-Octree 的 Avia 历史崩溃触发链并采集小窗口原生迭代配对，使用参考几何标定 BIEVR 高度噪声，以及采集 iG-LIO GICP 的逐配对残差、信息谱和独立精度证据。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类的自适应关联另行实施。
+第一类剩余重点是定位 i-Octree 的 Avia 历史崩溃触发链并采集小窗口原生迭代配对，使用参考几何标定 BIEVR 高度噪声，以及复查 GICP 长窗差异成因与独立精度。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类的自适应关联另行实施。
 
 11 月 17 日的 i-Octree adapter 30 秒回归与 BIEVR、iG-LIO 点面变体 197.190 秒 IMU 支持窗回归保留各自的输入、源码和二进制身份。 [地图专项与长窗验收](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)
 
 11 月 30 日补做的局部窗口、GM、BIEVR 独立序列和 GenZ 验收分别记录所用二进制、配置与检查结果。测试数据入口、标定和用法在本机 `~/src/lio_map_ws/AGENTS.md`。 [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+
+全量建图批测以集成完成为启动条件。25 条建图序列与 17 组现有合法配置组成 425 个候选任务，20 条已有 bag，5 条待转换。20 条 bag 的原始尾帧初筛中有 2 条超出末条 IMU 时刻，整袋时间和可用尾帧仍需按预处理逻辑核实。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
 
 ## 1. 项目演进与目标
 
@@ -153,6 +155,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - 同一节点继续对照 197.190 秒 IMU 支持窗。输入为 1971 LiDAR、39835 IMU，两组各输出 1959 帧并正常退出。GICP 激活的 1939 帧有 153–1184 对，零观测拒绝。默认点面的轨迹和 PCD 与历史结果逐字节一致。两组同时间戳位置差 RMS 为 10.92 m、峰值为 18.65 m、末端为 18.48 m。独立真值和受控性能待验。 [长窗验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
 - 离线复核找到位置差首次超过 0.1 m 的第 190 帧，以及首次连续三帧超过 0.1 m 的第 249–251 帧。已按 LiDAR 帧尾为持续变化、最少对应数和最大位置差三个位置划定逐配对采集窗。旧归档的逐帧汇总用于定位采集范围。 [GICP 时序复核](doc/workspace/evidence/IG_LIO_GICP_TIMING_AUDIT_20261130.json)
 - 12 月 1 日用同一节点比较逐配对诊断关闭和开启。30 秒窗口均正常退出并落盘 287 帧，轨迹和累计点云逐字节一致。第 248–250 帧记录 15 次回调、4110 对，固定外参的位姿信息子块数值秩均为 6。 [配置与复算](doc/IG_LIO_GICP_DESIGN.md#逐配对采集) · [运行证据](doc/workspace/evidence/OBSERVATION_UPDATE_20261201.json)
+- 复用 `0dba2bb` 对应节点做三组 197.190 秒长窗，各排空 1959 帧且观测拒绝为零。两组 GICP 分别记录历史低配对数窗和历史峰值窗，保存轨迹及累计点云一致。当前 GICP 与默认点面的同时间戳位置差 RMS 为 18.239 m，峰值为 32.732 m，末端为 30.722 m。峰值位于第 1729 帧，当前最少对应位于第 974 帧，两处都已重新计算帧尾采集范围。 [定向长窗证据](doc/workspace/evidence/GICP_EXTENDED_WINDOWS_20261201.json)
 - 完成条件：点面地图更新、容量淘汰和查询通过 oracle；另行完成 GICP 数学设计与状态映射审查，合成退化/奇异协方差/Jacobian 测试通过，再做短序列；原生适配与白化近似分开记录。
 
 ### 阶段 6：BIEVR 短回归与支持长窗通过；Hybrid 等待语义输入
@@ -168,6 +171,8 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 2026-11-17 已只读重查[作者 main](https://github.com/Ji1Xingyu/lio_gvm/tree/c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e)和未截断的递归文件树，仍为 `c80c968e`，没有 `include/` 或定制 `fast_vgicp.hpp`；没有改动本地上游 checkout。复核见[源码缺口记录](doc/workspace/evidence/LIO_GVM_SOURCE_RECHECK_20261117.json)。
 
 2026-11-30 再次查询作者 `main`，提交和 32 项递归树与上轮一致。远端仅公布 `main`，未公布 tag 或 GitHub Release。在 `main` 可达的 20 个提交中，逐个检查 Fast-VGICP、IKFoM 封装和 ikd-Tree 的关键头路径，均缺失。作者源码完整性仍是阶段 7 的实施前置条件。 [作者提交历史](https://github.com/Ji1Xingyu/lio_gvm/commits/main) · [源码缺口复核](doc/workspace/evidence/LIO_GVM_SOURCE_HISTORY_20261130.json)
+
+2026-12-01 通过 GitHub 接口复核 `main`，仍指向 `c80c968e`。 [作者当前提交](https://github.com/Ji1Xingyu/lio_gvm/commit/c80c968ed7ffe61af0a02a1b3c72fe03149c5c3e)
 
 - 先要求作者发布树包含编译所需的 Fast-VGICP、IKFoM 和地图定义；核对新提交与缺失接口的完整性，固定作者版本。
 - 之后才设计 Gaussian 匹配、残差、Jacobian、协方差/信息和退化处理；不得先将其降成点面残差以绕过源码缺口。
