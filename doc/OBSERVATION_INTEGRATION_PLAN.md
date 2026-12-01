@@ -26,6 +26,8 @@
 
 GenZ 与 iG-LIO GICP 均通过自身观测构造信息，启用时须将 `observation/weight_model` 设为 `backend_default`。GenZ 观测行数按 1 行/点面、3 行/点点计数，混合系数按匹配点数计算。iG-LIO GICP 每个有效对应生成三行。 [iG-LIO GICP 设计](IG_LIO_GICP_DESIGN.md)
 
+共享稠密更新区分收敛与后验提交。迭代耗尽而没有提交后验时，恢复 IMU 预测的状态和协方差，发布预测并跳过写图。少量有效观测可通过先验信息与观测信息之和求解，GenZ、GICP、BIEVR 及 GM 仍保留各自适用的观测保护门槛。 [稠密滤波更新](../include/IKFoM_toolkit/esekfom/esekfom.hpp) · [地图写入保护](../include/observation/update_guard.h)
+
 观测配置独立放入 `config/observations/`，launch 在 sensor、backend 配置之后按需加载，未选择时保留传感器配置值及旧行为。兼容 launch 透传选项，runner 须保存选项、实际 profile 内容与 SHA-256。非法名称、不支持的地图组合、非有限或非正尺度须在节点初始化时拒绝，不能静默回退。默认 profile 应显式恢复后端权重，便于做开关对照。
 
 ## 首包数学契约

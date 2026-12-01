@@ -1,0 +1,160 @@
+{
+  "date": "2026-12-01",
+  "base_commit": "4a530a95d3fff3fe9336714d3254e088bd5c8c27",
+  "code_commits": {
+    "posterior": "4a4b0bb62c549e0d043987c949d32d8634eba32c",
+    "ikdtree_gate": "52690c3da206bc36f39f694dc53f1dd5324c1951",
+    "gicp_pair_log": "bffb34c0c8acb9b09230aaa9c40a50cbaa449e8a"
+  },
+  "build": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_observation_update/20261201_round1/build",
+    "node_sha256": "d80b4a98038054b1c34b7a216a93e404a430d7af82d9697e798b3fc208e99f1a",
+    "source_patch_sha256": "d1ed4f2f5e92a0d30200fc42b16cc1d8a83bad37cd4a4ff7f5615c5c0e903ae2",
+    "source_manifest_sha256": "e2f234a220c5d9e2157b78f921ad05de62876b23c39d16109b6347bef201eaf1",
+    "ldd_r_passed": true,
+    "ctest_targets_passed": 4,
+    "gtest_cases_by_target": {
+      "sensor_chain": 6,
+      "weight_model": 17,
+      "map_contract": 19,
+      "ig_lio_gicp": 7
+    },
+    "offline_config_tests_passed": 15,
+    "sanitizers_enabled": false
+  },
+  "ikdtree_gate_injection": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_ikdtree_guard/20261201_round1",
+    "repeat_results_sha256": "bdfcb1ebfcb44ade7b160cb5d3e27d9abb1e4450578593222b42b8e92f57aacb",
+    "injected_validnum": -1,
+    "repeats_per_binary": 3,
+    "old_gate": {
+      "exit_code": 3,
+      "plane_pairs": 0,
+      "map_points_before_after": [
+        5,
+        6
+      ]
+    },
+    "revised_gate": {
+      "exit_code": 0,
+      "plane_pairs": 1,
+      "map_points_before_after": [
+        5,
+        5
+      ]
+    },
+    "scope": "The five-point map tests the adapter using real native neighbors. It does not start an asynchronous rebuild."
+  },
+  "ikdtree_default_replay": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_observation_update/20261201_round1",
+    "reference_archive": "/home/yxy/output/agent/pv_lio_plus_genz/20261130_final_deskew_long1/backend_default",
+    "comparison_sha256": "ab13c83e678a1ecadb2147860fb07c936e5a1ac90b7ca534c4d23d3aa14ac7d1",
+    "summary_sha256": "ef2dd7ac241cf7e0b2ce65ff67c9f00b3fcfd869fc0b48de0df98d2561556666",
+    "window_sec": 197.19,
+    "rate": 0.5,
+    "input_messages": {
+      "lidar": 1971,
+      "imu": 39835
+    },
+    "output_frames": 1959,
+    "last_stamp_ns": 12811523812025,
+    "natural_eof_and_final_drain": true,
+    "node_and_master_exit_codes": [
+      0,
+      0
+    ],
+    "time_aligned_position_delta_m": {
+      "rms": 1.403386157665649,
+      "peak": 2.5530765403193456,
+      "last": 2.4425289006015873
+    },
+    "frame_669_effective_points_reference_candidate": [
+      1231,
+      1235
+    ],
+    "candidate_effective_points_min_max": [
+      325,
+      2858
+    ],
+    "candidate_observation_rejections": 0,
+    "candidate_accumulated_pcd": {
+      "points": 20371697,
+      "sha256": "8bd5c39092352112cdb49dc4c54f39cdd0d1611c6d4a90ac727da24a6fd21cb9",
+      "all_xyz_finite": true
+    },
+    "scope": "The reference already had 1231 effective points at frame 669. Replaying that frame does not establish the historical concurrency trigger or trajectory accuracy."
+  },
+  "gicp_pair_replay": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_gicp_pairs/20261201_round1",
+    "comparison_sha256": "33a5a4dd61970a460c9c4a740f470c0e534b68b4ea329f5cc0736fbfe9e3f0d1",
+    "window_sec": 30,
+    "rate": 0.5,
+    "input_messages_each": {
+      "lidar": 299,
+      "imu": 6056
+    },
+    "output_frames_each": 287,
+    "last_stamp_ns": 12644323817987,
+    "natural_eof_and_final_drain_each": true,
+    "node_and_master_exit_codes_each": [
+      0,
+      0
+    ],
+    "saved_trajectory_and_pcd_byte_equal": true,
+    "trajectory_sha256": "9623e8e481d4135b8ae21210b6d9699c485e18c16c42010af87c1e17a35ecf74",
+    "accumulated_pcd_sha256": "765cea878537cab76b19103ee539d35336f96ade04be471193175cebeb8ed732",
+    "capture_lidar_end_window_sec": [
+      12640.358341,
+      12640.6583905
+    ],
+    "captured_frames": [
+      248,
+      249,
+      250
+    ],
+    "captured_callbacks": 15,
+    "captured_pairs": 4110,
+    "callback_counts_by_frame": [
+      285,
+      272,
+      265
+    ],
+    "pair_csv_sha256": "e887cb4cb72fe9354c748fc504014dd5f934c1d44b90ab8ea46780c77e922b15",
+    "spectrum_sha256": "edbf205e26df1672ee2ea6387ef361bc924e8d09b5425ff4c2c5a1d9bb12cf88",
+    "pose_information_rank_each": 6,
+    "pose_information_condition_range_raw_m_rad": [
+      130.96950652387645,
+      236.24128812862574
+    ],
+    "final_callback_per_frame_residual_p95_m": [
+      0.33120988262153905,
+      0.340763028388687,
+      0.34566396411529116
+    ],
+    "irls_information_min_max": [
+      100.0,
+      100.0
+    ],
+    "whitening_max_abs_error": 6.661338147750939e-16,
+    "quota": {
+      "limit_pairs": 1200,
+      "written_first_callback_pairs": 890,
+      "skipped_second_callback_pairs": 890,
+      "output_frames": 21,
+      "summary_sha256": "4a9b73327288d9db651ad375b16fdf2f99c73cdf620e4be4f7319cba51581d7f",
+      "first_attempt": "The generic harness expected the small timing file to flush before the node closed. The retry verified the final Odometry and complete pair group before shutdown, then checked the saved timing rows."
+    },
+    "invalid_reverse_window": {
+      "node_exit_code": 1,
+      "pair_file_created": false,
+      "summary_sha256": "c2784f6424d731012bfd68dbb46af56ce11033ba87cebec4bdd3b33efa252603"
+    },
+    "scope": "Observation information from three output frames at fixed extrinsics, with translation in metres and rotation in radians. The diagnostic A/B compares saved trajectory and accumulated scan PCD. It does not evaluate independent truth, long-window divergence mechanisms or controlled performance."
+  },
+  "scripts_sha256": {
+    "pv_lio_genz_long_replay.py": "15559d20e62b8df5a16fa6dd19a70d3e8bd35241fa5da009b9aecc6c40d9f902",
+    "pv_lio_ikdtree_guard_compare.py": "d7128daca7728eee9eb8958bfbfd9e2fe56066a50add120e3c0263c532f632fb",
+    "pv_lio_gicp_pair_replay.py": "77b140810ae128dd1646745ddf761a0fb6e5be9f7bd45c077cac5e6489b63798",
+    "pv_lio_gicp_pair_spectrum.py": "e25a8c8b1fea9854cccb057bcfb5e09450dd27032f4148dbc1cd09a7c13e8665"
+  }
+}
