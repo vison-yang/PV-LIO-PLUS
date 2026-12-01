@@ -24,9 +24,11 @@
 
 11 月 30 日补做的局部窗口、GM、BIEVR 独立序列和 GenZ 验收分别记录所用二进制、配置与检查结果。测试数据入口、标定和用法在本机 `~/src/lio_map_ws/AGENTS.md`。 [本轮验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
-全量建图批测以集成完成为启动条件。25 条建图序列与 17 组现有合法配置组成 425 个候选任务，20 条已有 bag，5 条待转换。20 条 bag 的原始尾帧初筛中有 2 条超出末条 IMU 时刻，整袋时间和可用尾帧仍需按预处理逻辑核实。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
+全量建图批测以集成完成为启动条件。25 条建图序列与 17 组现有合法配置组成 425 个候选任务。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
 
 已有的 20 条 bag 已完成全袋时间预检，按每条序列标定生成候选外参和回放窗。按 SOLID 点时标与过滤条件估算，有 7 条序列在起始处各有一帧的帧尾早于首样本，前期尾帧初筛发现的两条各有 4 帧帧尾晚于末样本。后续节点回放核对实际同步排空与输出。 [逐序列预检证据](doc/workspace/evidence/MAPPING_EXISTING_BAGS_PREFLIGHT_20261201.json)
+
+另外 4 条 S3 bag 已从原始数据转换、核对内容并做相同全袋预检。第 25 条序列的 `4624.242820.pcd` 二进制载荷截断，转换未通过。现有 24 条序列覆盖 408 个预检候选任务，另有 17 项待原始输入恢复。 [转换与预检证据](doc/workspace/evidence/MAPPING_BAG_CONVERSION_20261201.json)
 
 ## 1. 项目演进与目标
 

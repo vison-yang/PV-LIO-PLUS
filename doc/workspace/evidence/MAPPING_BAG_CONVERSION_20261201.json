@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-01",
+  "catalog_sha256": "576986e3b18987e4f4be13fe71990705b0ff61e2849f0350d4c5535227bc9084",
+  "updated_local_input_manifest": "pv_lio_plus_mapping_inputs_ready_20261201.json",
+  "manifest_sha256": "1e3fa57e45779025a62807d35f2220d27e469874a7c632db56ee62ff3e6158a2",
+  "conversion_archive": "/home/yxy/output/agent/pv_lio_plus_mapping_bag_conversion/20261201_round1",
+  "conversion_summary_hashes": [
+    "4f7733ef6660f02622b0ee111f8dcfa128c9e12ab31700f7d14ec288ddcf708c",
+    "60e3f576b3876fadf4fd6f148ff2b8746c1e4042bef6533090c931a7e59efd0e",
+    "c06aada4f02ff9ef034b528d4c8fede93c79371447166920271f39ffe7930013",
+    "8325c715ebc5433d8d548fd621a5e4ea246211504f0cdc60315e76158ba9e29a",
+    "0c7eb279364ea6fdc7d701292368e79456568218b6439ec3339d617731a1d9b5"
+  ],
+  "converted": 4,
+  "failed_truncated_input": 1,
+  "failed_listing_line": 51,
+  "failed_pcd_basename": "4624.242820.pcd",
+  "expected_payload_bytes": 1277952,
+  "observed_payload_bytes": 786217,
+  "conversion_input_compressed_pcd_samples_verified_with_independent_decoder": 4,
+  "preflight_existing_and_converted": 24,
+  "converted_lidar_messages": 9234,
+  "converted_imu_messages": 186157,
+  "candidate_matrix_jobs": 408,
+  "blocked_jobs": 17,
+  "batches_run": 0,
+  "boundaries": [
+    "Installed bags were created from the current raw acquisition and checked against input sample content and ROS indexes. A separate full-bag preflight hashes every installed bag and produces a per-sequence candidate window.",
+    "The truncated source frame and the original acquisitions were retained. The incomplete conversion was kept out of the central archive. Candidate windows still require node-level drain and output verification."
+  ]
+}
