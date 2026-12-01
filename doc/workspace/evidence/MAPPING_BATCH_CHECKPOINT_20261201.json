@@ -1,0 +1,35 @@
+{
+  "status": "paused_by_user",
+  "batch_started_at": "2026-12-01T14:43:58+08:00",
+  "checkpoint_at": "2026-12-01T17:06:15+08:00",
+  "sequence_count": 25,
+  "compatible_configurations": 17,
+  "planned_cases": 425,
+  "verified_cases": 202,
+  "remaining_cases": 223,
+  "complete_sequences": 11,
+  "parked_before_ros_startup": 4,
+  "formal_replay_attempts_recovered": 1,
+  "failed_exported_case_audits": 0,
+  "node_sha256": "aefd1d0fbecb10f6b35f27750f8a6e07867a4275dab2bf546428af81f53797fb",
+  "source_commit_at_launch": "3f3de875557ac7b5c8284576c61efad8a962abf7",
+  "result_archive": "/home/yxy/output/agent/pv_lio_plus_mapping_batch/20261201_round1",
+  "local_checkpoint": "output/pv_lio_plus_mapping_batch_checkpoint_20261201.json",
+  "local_checkpoint_sha256": "564623962f631bd906b840d698ddd9e50660cc8ed8ef47cae0675a1203f3d32b",
+  "retained_files_per_case": ["run.log", "map.pcd", "trajectory.txt"],
+  "export_leaf_m": 0.2,
+  "completed_cases_by_requested_playback_rate": {"6.0": 201, "3.0": 1},
+  "source_points_in_verified_exports": 6299271878,
+  "voxel_centroids_in_verified_exports": 52149347,
+  "complete_sequences_with_distinct_saved_timestamp_series_across_cases": 0,
+  "process_state": {
+    "scheduler": "stopped",
+    "replay_and_export_workers": "drained",
+    "automatic_continuation": "inactive"
+  },
+  "boundaries": [
+    "The checkpoint lists saved outputs and pending cases for the 25-sequence matrix. It includes SHA-256 for each saved map, trajectory, and run log.",
+    "The independent audit verified input provenance, message and drain checks, file formats, and saved artifact hashes. Cross-configuration timestamp equality uses the saved TXT timestamp precision.",
+    "Playback was paced with backpressure. The requested rate is a ceiling and does not establish controlled performance comparability."
+  ]
+}

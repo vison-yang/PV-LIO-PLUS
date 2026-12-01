@@ -26,6 +26,8 @@
 
 现有 11 个地图后端的集成按阶段完成，进入全量建图批测。Hybrid 和 LIO-GVM 的前置资料继续按各自条目跟踪。25 条建图序列与 17 组现有兼容配置组成 425 个任务，分话题支持窗合计约 33.06 小时的 1 倍速、单进程输入时长。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
 
+12 月 1 日 17:06 按要求暂停批测。已落盘并复核 202/425 组，11 条序列已跑完全部 17 个配置。已启动回放均结束，排队未启动 ROS 的组列入剩余 223 组。完成项、待跑项及文件哈希已保存在本地检查点，自动续跑已关闭。 [阶段暂停记录](doc/workspace/evidence/MAPPING_BATCH_CHECKPOINT_20261201.json)
+
 已有的 20 条 bag 已完成全袋时间预检，按每条序列标定生成候选外参和回放窗。按 SOLID 点时标与过滤条件估算，有 7 条序列在起始处各有一帧的帧尾早于首样本，前期尾帧初筛发现的两条各有 4 帧帧尾晚于末样本。后续节点回放核对实际同步排空与输出。 [逐序列预检证据](doc/workspace/evidence/MAPPING_EXISTING_BAGS_PREFLIGHT_20261201.json)
 
 另有 5 条 S3 bag 已转换并通过全袋预检。第 25 条序列按授权跳过载荷截断的 `4624.242820.pcd`，保留其余 2738 帧 LiDAR 和全部 55547 条 IMU，原始数据保留。相邻两帧的 699.900 ms 间隔包含原始已有的 599.897 ms 间隔。25 条序列组成 425 个预检候选任务，其中 17 个使用带缺帧说明的输入。 [首轮转换证据](doc/workspace/evidence/MAPPING_BAG_CONVERSION_20261201.json) · [跳帧、索引和预检证据](doc/workspace/evidence/MAPPING_SKIP_ONE_20261201.json)
