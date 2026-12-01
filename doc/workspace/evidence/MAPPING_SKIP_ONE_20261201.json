@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-01",
+  "catalog_sha256": "576986e3b18987e4f4be13fe71990705b0ff61e2849f0350d4c5535227bc9084",
+  "matrix_sha256": "6c9c28043e4a36f648d291e89f69b9a58a31e66047bcc43957beef199d98dd29",
+  "supersedes_local_input_manifest": "pv_lio_plus_mapping_inputs_ready_20261201.json",
+  "local_input_manifest": "pv_lio_plus_mapping_inputs_skip_one_20261201.json",
+  "local_input_manifest_sha256": "023c87d7b5aa06506a125ea0eaced8f44d71220dcc5bee986310a9810beedcdb",
+  "conversion_summary": "/home/yxy/output/agent/pv_lio_plus_mapping_bag_conversion/20261201_skip_one/summary.json",
+  "conversion_summary_sha256": "402a7058b3a6e5a5543e381989205dd10ae08e908f48322132f1c8f59531622c",
+  "source_gap_diagnostic_sha256": "0f6256597f4a7f2311c4f67d427d9be8e16c3c98b85ee879029d5310fefecce1",
+  "preflight_summary": "/home/yxy/output/agent/pv_lio_plus_mapping_preflight/20261201_round1/skip_one/summary.json",
+  "preflight_summary_sha256": "a5fe83bfdeb08623435de2269ad6362f404455c097bf0a9b4056503dc0f9ff97",
+  "sequence": "S3_Gen_2_AWD_00589_2026-11-20_16-21-00",
+  "authorized_source_exception": {
+    "excluded_pcd_basename": "4624.242820.pcd",
+    "pcd_sha256": "5f35376a10120063b78ec45775c1730e0661f7259d3c39ec9e284b62a44d5c05",
+    "expected_payload_bytes": 1277952,
+    "observed_payload_bytes": 786217,
+    "missing_payload_bytes": 491735,
+    "skipped_lidar_record_ns": 4624242820000,
+    "skipped_timestamp_occurrences_in_bag": 0,
+    "original_lidar_frames": 2739,
+    "original_capture_neighbor_timestamps_ns": [
+      4623642923000,
+      4624242820000,
+      4624342823000
+    ],
+    "original_previous_to_skipped_gap_ns": 599897000,
+    "converted_neighbor_gap_ns": 699900000,
+    "source_median_neighbor_gap_ns": 100000000,
+    "source_imu_max_gap_in_neighborhood_ns": 5000000,
+    "raw_files_read_only_during_conversion": true
+  },
+  "installed_bag_sha256": "9db3d8c21bd28040f08e500af2009287fd41b43b5a4e66219267fe48332fffec",
+  "bag_topics_and_counts": {
+    "/lidar/data": 2738,
+    "/s316_imu": 55547
+  },
+  "retained_lidar_and_original_imu_timestamps_match_all_bag_indexes": true,
+  "conversion_payload_samples_verified": [
+    "first",
+    "middle",
+    "last",
+    "before_excluded_frame",
+    "after_excluded_frame"
+  ],
+  "calibration_sha256": "e2bc17cb60df73f95a8287429bd418456e6ac30477fdcc25f23727a4c40ae2f6",
+  "sensor_profile_sha256": "dd1a626c0802e78714526f477775b1db03e095d0a27d008d419bb33478b238e1",
+  "full_bag_preflight": {
+    "status": "candidate_window",
+    "record_header_mismatches": {
+      "/lidar/data": 0,
+      "/s316_imu": 0
+    },
+    "header_order_violations": {
+      "/s316_imu": 0,
+      "/lidar/data": 0
+    },
+    "scan_and_imu_checks": {
+      "accepted": 2738,
+      "filtered_end_order_violations": 0
+    },
+    "scan_end_before_first_imu": 0,
+    "scan_end_after_last_imu": 0,
+    "scan_end_intervals_with_no_imu": 0,
+    "maximum_usable_imu_gap_ns": 5000000,
+    "candidate_window": {
+      "first_lidar_record_ns": 4364942817000,
+      "last_lidar_record_ns": 4639342920000,
+      "last_filtered_scan_end_ns": 4639423357294,
+      "first_imu_record_ns": 4365016000000,
+      "imu_record_through_end_ns": 4639425000000
+    }
+  },
+  "ready_sequences": 25,
+  "configuration_matrix_job_counts": {
+    "candidate_with_preflight": 425,
+    "candidate_with_documented_source_exception": 17,
+    "blocked_by_input": 0,
+    "expected": 425
+  },
+  "configuration_matrix_not_started": true,
+  "boundaries": [
+    "The original file is preserved. Timestamp checks cover the full indexes. Payload equality was checked on selected LiDAR and IMU samples.",
+    "The captured sequence already had gaps in the LiDAR header time series. Skipping the declared frame increased one neighboring gap by 100.003 ms.",
+    "The full-bag preflight establishes a candidate input window. Batch jobs still require node-level message delivery, final supported output and clean exit checks."
+  ]
+}

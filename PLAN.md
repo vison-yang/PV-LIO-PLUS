@@ -28,7 +28,7 @@
 
 已有的 20 条 bag 已完成全袋时间预检，按每条序列标定生成候选外参和回放窗。按 SOLID 点时标与过滤条件估算，有 7 条序列在起始处各有一帧的帧尾早于首样本，前期尾帧初筛发现的两条各有 4 帧帧尾晚于末样本。后续节点回放核对实际同步排空与输出。 [逐序列预检证据](doc/workspace/evidence/MAPPING_EXISTING_BAGS_PREFLIGHT_20261201.json)
 
-另外 4 条 S3 bag 已从原始数据转换、核对内容并做相同全袋预检。第 25 条序列的 `4624.242820.pcd` 二进制载荷截断，转换未通过。现有 24 条序列覆盖 408 个预检候选任务，另有 17 项待原始输入恢复。 [转换与预检证据](doc/workspace/evidence/MAPPING_BAG_CONVERSION_20261201.json)
+另有 5 条 S3 bag 已转换并通过全袋预检。第 25 条序列按授权跳过载荷截断的 `4624.242820.pcd`，保留其余 2738 帧 LiDAR 和全部 55547 条 IMU，原始数据保留。相邻两帧的 699.900 ms 间隔包含原始已有的 599.897 ms 间隔。25 条序列组成 425 个预检候选任务，其中 17 个使用带缺帧说明的输入。 [首轮转换证据](doc/workspace/evidence/MAPPING_BAG_CONVERSION_20261201.json) · [跳帧、索引和预检证据](doc/workspace/evidence/MAPPING_SKIP_ONE_20261201.json)
 
 ## 1. 项目演进与目标
 
