@@ -1,0 +1,188 @@
+{
+  "batch": {
+    "started_at": "2026-12-01T21:14:42+08:00",
+    "finished_at": "2026-12-02T00:37:20+08:00",
+    "elapsed_seconds": 12158,
+    "audit": {
+      "expected": 442,
+      "verified": 442,
+      "imported": 202,
+      "new": 240,
+      "missing_count": 0,
+      "failures": [],
+      "missing": []
+    },
+    "sequences": 26,
+    "map_backends": 11,
+    "configurations_per_sequence": 17,
+    "retried_new_cases": 0,
+    "retained_artifact_bytes": {
+      "map.pcd": 2901793882,
+      "run.log": 186696246,
+      "trajectory.txt": 98552509
+    },
+    "trajectory_rows": 1218101
+  },
+  "evaluation": {
+    "generated_utc": "2026-12-01T16:44:44.989985+00:00",
+    "pair_counts": {
+      "default_pair": 1430,
+      "map": 416,
+      "within_backend": 156
+    },
+    "settings": {
+      "map_samples": 8192,
+      "map_reference": "voxelmap_plus/backend_default",
+      "map_leaf_m": 0.2,
+      "map_thresholds_m": [
+        0.2,
+        0.4
+      ],
+      "relative_horizons_s": [
+        1,
+        10
+      ],
+      "target_time_tolerance_s": 0.06,
+      "gap_limit_s": 0.25,
+      "wheel_max_bracket_s": 0.1,
+      "wheel_fraction_required": 0.95,
+      "wheel_minimum_arc_m": 10,
+      "wheel_screen_minimum_difference_m": 20,
+      "wheel_factors": [
+        2,
+        3,
+        5
+      ]
+    },
+    "wheel_reference": "Wheel odometry screens implausible trajectories. The dataset has no independently measured reference trajectory.",
+    "wheel_sequences": 26,
+    "rtk_fix_nonzero_rows": 0,
+    "threefold_wheel_outlier_cases": 32,
+    "time_comparison": "Within-backend latency ratios match origin, rate and observed playback overlap. Resource contention and I/O vary across runs."
+  },
+  "default_voxelmap_c3p_comparison": {
+    "first_pose_aligned_position_p95_cross_sequence_median_m": 0.2119989956923398,
+    "rejected_frames_each": 0,
+    "threefold_wheel_outlier_sequences_each": 0
+  },
+  "r_voxelmap_default": {
+    "rejected_frames": 12036,
+    "zero_effective_frames": 12036,
+    "trajectory_rows": 71653,
+    "longest_rejection_frames": 2186,
+    "wheel_outlier_sequences_by_factor": {
+      "2": 11,
+      "3": 11,
+      "5": 11
+    }
+  },
+  "observation_comparisons": [
+    {
+      "config": "ikdtree/geman_mcclure",
+      "default": "ikdtree/backend_default",
+      "first_pose_aligned_position_p95_cross_sequence_median_m": 1.262048383249503,
+      "ten_second_translation_p95_cross_sequence_median_m": 0.20683705386884182,
+      "median_min_bidirectional_map_coverage_at_0_2m": 0.623291015625,
+      "median_total_frame_p95_ratio_on_coarsely_matched_runs": 0.9612418679639476,
+      "coarsely_matched_pairs": 26,
+      "variant_threefold_wheel_outlier_sequences": 2,
+      "default_threefold_wheel_outlier_sequences": 0
+    },
+    {
+      "config": "ivox/geman_mcclure",
+      "default": "ivox/backend_default",
+      "first_pose_aligned_position_p95_cross_sequence_median_m": 0.8162226379153663,
+      "ten_second_translation_p95_cross_sequence_median_m": 0.2400299009649785,
+      "median_min_bidirectional_map_coverage_at_0_2m": 0.66015625,
+      "median_total_frame_p95_ratio_on_coarsely_matched_runs": 0.9749852580402582,
+      "coarsely_matched_pairs": 26,
+      "variant_threefold_wheel_outlier_sequences": 2,
+      "default_threefold_wheel_outlier_sequences": 2
+    },
+    {
+      "config": "i_octree/geman_mcclure",
+      "default": "i_octree/backend_default",
+      "first_pose_aligned_position_p95_cross_sequence_median_m": 3.2008704836958297,
+      "ten_second_translation_p95_cross_sequence_median_m": 0.36431645742069274,
+      "median_min_bidirectional_map_coverage_at_0_2m": 0.36541748046875,
+      "median_total_frame_p95_ratio_on_coarsely_matched_runs": 0.9403427818061965,
+      "coarsely_matched_pairs": 25,
+      "variant_threefold_wheel_outlier_sequences": 1,
+      "default_threefold_wheel_outlier_sequences": 0
+    },
+    {
+      "config": "ig_lio_plane/geman_mcclure",
+      "default": "ig_lio_plane/backend_default",
+      "first_pose_aligned_position_p95_cross_sequence_median_m": 5.144524161669445,
+      "ten_second_translation_p95_cross_sequence_median_m": 2.6794668639693255,
+      "median_min_bidirectional_map_coverage_at_0_2m": 0.4749755859375,
+      "median_total_frame_p95_ratio_on_coarsely_matched_runs": 0.9330673377912484,
+      "coarsely_matched_pairs": 26,
+      "variant_threefold_wheel_outlier_sequences": 8,
+      "default_threefold_wheel_outlier_sequences": 1
+    },
+    {
+      "config": "ikdtree/genz_hybrid",
+      "default": "ikdtree/backend_default",
+      "first_pose_aligned_position_p95_cross_sequence_median_m": 3.002161473535891,
+      "ten_second_translation_p95_cross_sequence_median_m": 0.5480272534233099,
+      "median_min_bidirectional_map_coverage_at_0_2m": 0.4588623046875,
+      "median_total_frame_p95_ratio_on_coarsely_matched_runs": 1.0180983451072736,
+      "coarsely_matched_pairs": 25,
+      "variant_threefold_wheel_outlier_sequences": 0,
+      "default_threefold_wheel_outlier_sequences": 0
+    },
+    {
+      "config": "ig_lio_plane/ig_lio_gicp_irls",
+      "default": "ig_lio_plane/backend_default",
+      "first_pose_aligned_position_p95_cross_sequence_median_m": 6.145157315876025,
+      "ten_second_translation_p95_cross_sequence_median_m": 1.3248386076098204,
+      "median_min_bidirectional_map_coverage_at_0_2m": 0.46612548828125,
+      "median_total_frame_p95_ratio_on_coarsely_matched_runs": 0.36984483860988204,
+      "coarsely_matched_pairs": 24,
+      "variant_threefold_wheel_outlier_sequences": 0,
+      "default_threefold_wheel_outlier_sequences": 1
+    }
+  ],
+  "provenance": {
+    "result_root": "/home/yxy/output/agent/pv_lio_plus_mapping_batch/20261201_relocated",
+    "catalog": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_datasets_relocated_20261201.json",
+    "catalog_sha256": "93b90a7cd44ed47fccab75f1f8ffaa9c3ca9809cb359cccde1de8b4610c0204b",
+    "matrix": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_batch_plan_relocated_20261201.json",
+    "matrix_sha256": "be3d3ea51118b5b51f09df743d4862f16fc16299f7cb4a4ace37d4fdc747b323",
+    "script_sha256": "a11cca32d70f35d3782b3e8095f3e0a64a1b2d21234b495d66d6f4b8d6e19eb6",
+    "inputs": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_inputs_relocated_20261201.json",
+    "inputs_sha256": "49fcd8d9b2566d0a0f3120d0280600611c550f2794a2c91eb530728f18122eb8",
+    "node_sha256": "aefd1d0fbecb10f6b35f27750f8a6e07867a4275dab2bf546428af81f53797fb",
+    "build_inputs_sha256": "069948a9d5d4477a71709efba490f9969ad6a8ede9cb218604091f56f6bd6d98",
+    "source_revision": "3f3de875557ac7b5c8284576c61efad8a962abf7",
+    "numpy": "1.24.4",
+    "scipy": "1.10.1"
+  },
+  "evidence": {
+    "run_log": {
+      "path": "/home/yxy/output/agent/pv_lio_plus_mapping_batch/20261201_relocated/batch.log",
+      "sha256": "d2c197695fc4cde104a0625b2e3c182a32ed72e36463b5d2ea754fd13b7d96fd"
+    },
+    "audit": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_mapping_postprocess_20261201/audit.json",
+      "sha256": "27ec87a410a19e7eee83cc4a3516ce528695f251ccea736580be136bd6a02060"
+    },
+    "postprocess_log": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_mapping_postprocess_20261201/postprocess.log",
+      "sha256": "c8e2d3d46d1908be534a05b8a8e74bd209fa1dece4e9b4cd86334b940e082ad6"
+    },
+    "evaluation_markdown": {
+      "path": "/home/yxy/output/agent/pv_lio_plus_mapping_evaluation/20261201_full_442/evaluation.md",
+      "sha256": "250f607f15264199b19f6b69316df784f1428da315032d5321e9061e4dc19c01"
+    },
+    "evaluation_json": {
+      "path": "/home/yxy/output/agent/pv_lio_plus_mapping_evaluation/20261201_full_442/evaluation.json",
+      "sha256": "14eafc0dbdc688fa3f11501a3f395179dc3488852cb52866259207aa5f7565a6"
+    },
+    "evaluator": {
+      "path": "/home/yxy/src/scripts/agent/pv_lio_mapping_evaluate_20261201.py",
+      "sha256": "a11cca32d70f35d3782b3e8095f3e0a64a1b2d21234b495d66d6f4b8d6e19eb6"
+    }
+  }
+}
