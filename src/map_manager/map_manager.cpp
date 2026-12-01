@@ -1118,8 +1118,8 @@ void MapManager::update(const MapPointList &points, const std::uint32_t frame_nu
 }
 
 /**
- * @brief Updates the ikd-tree backend with a frame of points.
- * @param points New points in LiDAR and world frames.
+ * @brief 按近邻筛选待插入点并更新 iKd-Tree。
+ * @param points 同时含雷达系和世界系坐标的新点。
  */
 void MapManager::update_ikd_tree(const MapPointList &points)
 {
@@ -1147,7 +1147,8 @@ void MapManager::update_ikd_tree(const MapPointList &points)
         const PointType point_world = ToPointType(point.point_world);
         PointVector points_near;
         std::vector<float> point_search_sq_dist;
-        if (ikd_tree_ && ikd_tree_->validnum() > 0)
+        // 整树重建时有效点数可能暂不可用，写图候选以原生查询结果为准。
+        if (ikd_tree_)
         {
             ikd_tree_->Nearest_Search(point_world, nearest_count, points_near, point_search_sq_dist);
         }
@@ -1649,10 +1650,10 @@ void MapManager::search_point_backend(const MapPointList &points, PlaneMatchList
 }
 
 /**
- * @brief Searches ikd-tree neighbors and fits planes.
- * @param points Query points in LiDAR and world frames.
- * @param matches Output accepted matches.
- * @param non_match Output world-frame queries without a valid match.
+ * @brief 查询 iKd-Tree 近邻并拟合平面。
+ * @param points 同时含雷达系和世界系坐标的查询点。
+ * @param matches 通过筛选的点面配对。
+ * @param non_match 未配对查询点的世界系坐标。
  */
 void MapManager::search_ikd_tree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
 {
@@ -1667,7 +1668,8 @@ void MapManager::search_ikd_tree(const MapPointList &points, PlaneMatchList &mat
     {
         PointVector neighbors;
         std::vector<float> point_search_sq_dist;
-        if (ikd_tree_ && ikd_tree_->validnum() > 0)
+        // 原生查询可处理空树，并在整树重建的临界区等待。
+        if (ikd_tree_)
         {
             ikd_tree_->Nearest_Search(ToPointType(point.point_world), nearest_count, neighbors, point_search_sq_dist);
         }
