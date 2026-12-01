@@ -81,28 +81,47 @@ void Update(i_octree_native::Octree &tree, const MapManagerConfig &config, const
 
 /**
  * @brief 查询最近邻并按 i-Octree 的距离、拟合及有限值规则筛选平面。
- * @note 调用方先清空输出；本函数只追加结果。距离单位为平方米。
+ * @note 调用方先清空匹配输出。可选诊断槽按查询顺序预分配，邻点距离单位为平方米。
  */
 void Search(const i_octree_native::Octree *tree, const MapManagerConfig &config, const MapPointList &points,
-            PlaneMatchList &matches, std::vector<V3D> &nonMatch)
+            PlaneMatchList &matches, std::vector<V3D> &nonMatch, IOctreeQueryDiagnostics *diagnostics)
 {
     const int nearestCount = std::max(config.nearest_point_count, NUM_MATCH_POINTS);
     // 即使树为空或查询为空，也保留原生半径函数的数值环境检查。
     const double maxSquared      = i_octree_native::radius_squared(config.nearest_max_range);
     const double coordinateLimit = double(std::numeric_limits<float>::max());
-    for (const auto &point : points)
+    if (diagnostics && diagnostics->size() != points.size()) diagnostics = nullptr;
+    for (std::size_t index = 0; index < points.size(); ++index)
     {
+        const auto &point = points[index];
+        auto *record      = diagnostics ? &(*diagnostics)[index] : nullptr;
+        if (record) *record = {};
         if (!tree || !point.point_lidar.allFinite() || !point.point_world.allFinite() || !point.cov_world.allFinite() ||
             (point.point_world.array().abs() > coordinateLimit).any())
         {
+            if (record) record->status_ = tree ? IOctreeQueryStatus::InvalidQuery : IOctreeQueryStatus::NoTree;
             nonMatch.push_back(point.point_world);
             continue;
         }
 
         std::vector<i_octree_native::Neighbor> found;
         tree->knn({point.point_world.x(), point.point_world.y(), point.point_world.z()}, nearestCount, found);
+        if (record)
+        {
+            record->cntNeighbors_  = found.size();
+            const auto cntRetained = std::min(found.size(), record->neighbors_.size());
+            for (std::size_t rank = 0; rank < cntRetained; ++rank)
+            {
+                const auto &neighbor     = found[rank];
+                record->neighbors_[rank] = {{neighbor.point.x, neighbor.point.y, neighbor.point.z},
+                                            neighbor.distance_squared};
+            }
+        }
         if (found.size() < NUM_MATCH_POINTS || found[NUM_MATCH_POINTS - 1].distance_squared > maxSquared)
         {
+            if (record)
+                record->status_ = found.size() < NUM_MATCH_POINTS ? IOctreeQueryStatus::TooFewNeighbors
+                                                                  : IOctreeQueryStatus::OutOfRange;
             nonMatch.push_back(point.point_world);
             continue;
         }
@@ -120,15 +139,18 @@ void Search(const i_octree_native::Octree *tree, const MapManagerConfig &config,
 
         PlaneMatch match;
         // 新后端额外拒绝退化 QR 产生的非有限系数及无效法向/协方差。
-        if (!backend_point_plane::FitPointPlane(point, neighbors, config, MapType::IOctree, match) ||
-            !match.normal.allFinite() || !match.center.allFinite() || !std::isfinite(match.d) ||
+        const bool isFitted = backend_point_plane::FitPointPlane(point, neighbors, config, MapType::IOctree, match);
+        if (record && isFitted && std::isfinite(match.distance)) record->signedResidualM_ = match.distance;
+        if (!isFitted || !match.normal.allFinite() || !match.center.allFinite() || !std::isfinite(match.d) ||
             !std::isfinite(match.distance) || !std::isfinite(match.normal.norm()) ||
             match.normal.norm() <= std::numeric_limits<double>::epsilon() ||
             !std::isfinite((match.normal.transpose() * point.cov_world * match.normal)(0, 0)))
         {
+            if (record) record->status_ = isFitted ? IOctreeQueryStatus::InvalidPlane : IOctreeQueryStatus::FitRejected;
             nonMatch.push_back(point.point_world);
             continue;
         }
+        if (record) record->status_ = IOctreeQueryStatus::Matched;
         matches.push_back(match);
     }
 }

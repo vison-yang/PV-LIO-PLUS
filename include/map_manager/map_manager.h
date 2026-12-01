@@ -105,6 +105,9 @@ class MapManager
 
     void search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
 
+    void search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
+                IOctreeQueryDiagnostics *iOctreeDiagnostics);
+
     void search(const std::vector<voxel_map_ns::pointWithCov> &points, std::vector<voxel_map_ns::ptpl> &matches,
                 std::vector<V3D> &non_match);
 
@@ -187,7 +190,8 @@ class MapManager
 
     void UpdateIGLio(const MapPointList &points);
 
-    void search_i_octree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
+    void search_i_octree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
+                         IOctreeQueryDiagnostics *diagnostics);
 
     void search_point_backend(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
 

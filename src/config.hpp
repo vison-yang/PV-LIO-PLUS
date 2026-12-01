@@ -67,6 +67,10 @@ class Config
     double igGicpPairStartSec_   = 0.0;    ///< LiDAR 帧尾时间窗起点，包含，单位秒。
     double igGicpPairEndSec_     = 0.0;    ///< LiDAR 帧尾时间窗终点，排除，单位秒。
     int maxIgGicpPairs_          = 20000;  ///< 本次运行的对应行数上限。
+    bool isIOctreeQueryLogEnabled_ = false;
+    double iOctreeQueryStartSec_   = 0.0;    ///< LiDAR 帧尾时间窗起点，包含，单位秒。
+    double iOctreeQueryEndSec_     = 0.0;    ///< LiDAR 帧尾时间窗终点，排除，单位秒。
+    int maxIOctreeQueries_         = 20000;  ///< 本次运行的查询行数上限。
     std::string lidar_topic_;
     std::string imu_topic_;
     double lidar_time_offset_ = 0.0;

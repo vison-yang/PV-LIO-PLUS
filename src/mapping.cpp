@@ -164,6 +164,29 @@ void RestoreIOctreeWorldPoints(const state_ikfom& state, MapPointList& points)
     for (auto& point : points)
         point.point_world = state.rot * (state.offset_R_L_I * point.point_lidar + state.offset_T_L_I) + state.pos;
 }
+
+/** @brief 返回 i-Octree 诊断 CSV 中的阶段名称。 */
+const char* IOctreeQueryStatusName(IOctreeQueryStatus status)
+{
+    switch (status)
+    {
+        case IOctreeQueryStatus::NoTree:
+            return "no_tree";
+        case IOctreeQueryStatus::InvalidQuery:
+            return "invalid_query";
+        case IOctreeQueryStatus::TooFewNeighbors:
+            return "too_few_neighbors";
+        case IOctreeQueryStatus::OutOfRange:
+            return "out_of_range";
+        case IOctreeQueryStatus::FitRejected:
+            return "fit_rejected";
+        case IOctreeQueryStatus::InvalidPlane:
+            return "invalid_plane";
+        case IOctreeQueryStatus::Matched:
+            return "matched";
+    }
+    return "unknown";
+}
 }  // namespace
 
 Mapping* Mapping::active_instance_ = nullptr;
@@ -500,11 +523,7 @@ void Mapping::ObservationModelVoxelMapPlus(state_ikfom& s, esekfom::dyn_share_da
     res_mean_last_ = total_residual_ / effective_feature_num_;  //? 未使用，total_residual_ 未计算
 }
 
-/**
- * @brief Builds EKF residuals from ikd-tree or iVox matches.
- * @param s Current iterated filter state.
- * @param ekfom_data EKF measurement Jacobian, residual, and weight outputs.
- */
+/** @brief 以当前迭代状态查询点图，并由有效点面匹配构建滤波观测。 */
 void Mapping::ObservationModelPointBackend(state_ikfom& s, esekfom::dyn_share_datastruct<double>& ekfom_data)
 {
     total_residual_ = 0.0;
@@ -517,12 +536,14 @@ void Mapping::ObservationModelPointBackend(state_ikfom& s, esekfom::dyn_share_da
     pv_lio_plus::MapPointList map_points = make_manager_points(feats_undistort_down_, feats_world, var_down_lidar_);
     if (config_.map_manager_config().type == MapType::IOctree) RestoreIOctreeWorldPoints(s, map_points);
 
+    auto diagnostics = shouldLogIOctreeQueries_ ? PrepareIOctreeQueryLog(map_points.size()) : IOctreeQueryDiagnostics{};
+
     const auto t0 = TimingClock::now();
     pv_lio_plus::PlaneMatchList matches;
     std::vector<V3D> non_match_list;
     try
     {
-        map_manager_->search(map_points, matches, non_match_list);
+        map_manager_->search(map_points, matches, non_match_list, diagnostics.empty() ? nullptr : &diagnostics);
     }
     catch (const std::exception& exception)
     {
@@ -532,9 +553,13 @@ void Mapping::ObservationModelPointBackend(state_ikfom& s, esekfom::dyn_share_da
         ekfom_data.valid = false;
         ROS_WARN_THROTTLE(1.0, "%s query rejected: %s", MapTypeName(config_.map_manager_config().type),
                           exception.what());
+        if (!diagnostics.empty())
+            ROS_WARN("i-Octree query log omitted frame %zu callback %zu after failed search", scan_total_count_ + 1,
+                     cntIOctreeQueryCallbacks_);
         return;
     }
     search_time_ += ElapsedMilliseconds(t0);
+    if (!diagnostics.empty()) WriteIOctreeQueryLog(map_points, diagnostics);
 
     effective_feature_num_ = static_cast<int>(matches.size());
     if (effective_feature_num_ < 1)
@@ -1456,6 +1481,127 @@ void Mapping::CloseIgGicpPairLog()
     if (igGicpPairOutput_.is_open()) igGicpPairOutput_.close();
 }
 
+/** @brief 打开独立的 i-Octree 诊断表，按 double 往返精度保留帧尾和坐标。 */
+void Mapping::OpenIOctreeQueryLog()
+{
+    if (!config_.isIOctreeQueryLogEnabled_) return;
+    cntIOctreeQueriesWritten_ = 0;
+    const auto stem           = result_file_stem(MapTypeName(config_.map_manager_config().type));
+    const auto path           = std::filesystem::path(config_.root_dir_) / (stem + "_queries.csv");
+
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    if (error)
+    {
+        ROS_WARN("Cannot create i-Octree query log directory for %s: %s", path.c_str(), error.message().c_str());
+        return;
+    }
+    auto& output = iOctreeQueryOutput_;
+    output.imbue(std::locale::classic());
+    output.open(path, std::ios::out | std::ios::trunc);
+    if (!output.is_open())
+    {
+        ROS_WARN("Cannot open i-Octree query log: %s", path.c_str());
+        return;
+    }
+
+    output << std::setprecision(std::numeric_limits<double>::max_digits10)
+           << "frame,stamp_sec,callback,callback_queries,query_index,query_x_m,query_y_m,query_z_m,"
+           << "neighbor_count,status,signed_residual_m";
+    for (int rank = 1; rank <= NUM_MATCH_POINTS; ++rank)
+        output << ",neighbor_" << rank << "_x_m,neighbor_" << rank << "_y_m,neighbor_" << rank << "_z_m,neighbor_"
+               << rank << "_d2_m2";
+    output << '\n';
+    if (!output.flush())
+    {
+        ROS_WARN("Cannot write i-Octree query log header: %s", path.c_str());
+        CloseIOctreeQueryLog();
+        return;
+    }
+    ROS_INFO("i-Octree query log: %s, LiDAR end time [%.17g, %.17g), up to %d queries", path.c_str(),
+             config_.iOctreeQueryStartSec_, config_.iOctreeQueryEndSec_, config_.maxIOctreeQueries_);
+}
+
+/** @brief 校验整组配额并预分配诊断槽；诊断资源失败时仍正常搜索。 */
+IOctreeQueryDiagnostics Mapping::PrepareIOctreeQueryLog(std::size_t cntQueries)
+{
+    ++cntIOctreeQueryCallbacks_;
+    const auto frame      = scan_total_count_ + 1;
+    const auto maxQueries = static_cast<std::size_t>(config_.maxIOctreeQueries_);
+    if (cntQueries > maxQueries - cntIOctreeQueriesWritten_)
+    {
+        ROS_WARN("i-Octree query log limit: wrote %zu queries, skipping frame %zu callback %zu (%zu queries)",
+                 cntIOctreeQueriesWritten_, frame, cntIOctreeQueryCallbacks_, cntQueries);
+        CloseIOctreeQueryLog();
+        return {};
+    }
+    try
+    {
+        return IOctreeQueryDiagnostics(cntQueries);
+    } catch (const std::exception& error)
+    {
+        ROS_WARN("Cannot prepare i-Octree query log at frame %zu callback %zu: %s", frame, cntIOctreeQueryCallbacks_,
+                 error.what());
+        CloseIOctreeQueryLog();
+        return {};
+    }
+}
+
+/** @brief 按生产查询顺序写入一组完整回调，缺失的邻点和残差留空。 */
+void Mapping::WriteIOctreeQueryLog(const MapPointList& points, const IOctreeQueryDiagnostics& diagnostics)
+{
+    auto& output     = iOctreeQueryOutput_;
+    const auto frame = scan_total_count_ + 1;
+    for (std::size_t index = 0; index < points.size(); ++index)
+    {
+        const auto& point  = points[index].point_world;
+        const auto& record = diagnostics[index];
+        output << frame << ',' << iOctreeQueryStampSec_ << ',' << cntIOctreeQueryCallbacks_ << ',' << points.size()
+               << ',' << index << ',' << point.x() << ',' << point.y() << ',' << point.z() << ','
+               << record.cntNeighbors_ << ',' << IOctreeQueryStatusName(record.status_) << ',';
+        if (record.signedResidualM_) output << *record.signedResidualM_;
+        for (std::size_t rank = 0; rank < record.neighbors_.size(); ++rank)
+        {
+            if (rank < record.cntNeighbors_)
+            {
+                const auto& neighbor = record.neighbors_[rank];
+                for (float coordinate : neighbor.pointWorldM_) output << ',' << coordinate;
+                output << ',' << neighbor.distanceSquaredM2_;
+            }
+            else
+            {
+                output << ",,,,";
+            }
+        }
+        output << '\n';
+    }
+    if (!output.flush())
+    {
+        ROS_WARN("Cannot write i-Octree query log at frame %zu callback %zu", frame, cntIOctreeQueryCallbacks_);
+        CloseIOctreeQueryLog();
+        return;
+    }
+
+    cntIOctreeQueriesWritten_ += diagnostics.size();
+    if (cntIOctreeQueriesWritten_ == static_cast<std::size_t>(config_.maxIOctreeQueries_))
+    {
+        ROS_INFO("i-Octree query log limit reached: wrote %zu queries", cntIOctreeQueriesWritten_);
+        CloseIOctreeQueryLog();
+    }
+}
+
+/** @brief 关闭诊断流并停用采集；已报告的写入错误无需在关闭时重复。 */
+void Mapping::CloseIOctreeQueryLog()
+{
+    shouldLogIOctreeQueries_ = false;
+    if (iOctreeQueryOutput_.is_open())
+    {
+        const bool isWriteSuccessful = iOctreeQueryOutput_.good();
+        iOctreeQueryOutput_.close();
+        if (isWriteSuccessful && !iOctreeQueryOutput_) ROS_WARN("Cannot close i-Octree query log cleanly");
+    }
+}
+
 /** @brief 运行 ROS 建图循环，按观测更新结果提交地图并保存输出。 */
 int Mapping::Run()
 {
@@ -1490,6 +1636,7 @@ int Mapping::Run()
     if (config_.isIgGicpIrls_) igGicpObservation_ = std::make_unique<observation::IgGicpObservation>();
     OpenTimingLog();
     OpenIgGicpPairLog();
+    OpenIOctreeQueryLog();
 
     down_size_filter_surf_.setLeafSize(config_.filter_size_surf_min_, config_.filter_size_surf_min_,
                                        config_.filter_size_surf_min_);
@@ -1580,6 +1727,16 @@ int Mapping::Run()
             if (hvox_observations_) hvox_observations_->BeginFrame();
             search_time_     = 0.;
             const auto t2 = TimingClock::now();
+            if (iOctreeQueryOutput_.is_open())
+            {
+                shouldLogIOctreeQueries_ =
+                    lidar_end_time >= config_.iOctreeQueryStartSec_ && lidar_end_time < config_.iOctreeQueryEndSec_;
+                if (shouldLogIOctreeQueries_)
+                {
+                    iOctreeQueryStampSec_     = lidar_end_time;
+                    cntIOctreeQueryCallbacks_ = 0;
+                }
+            }
             if (isIgGicpActive_)
             {
                 shouldLogIgGicpPairs_ = igGicpPairOutput_.is_open() && lidar_end_time >= config_.igGicpPairStartSec_ &&
@@ -1666,6 +1823,7 @@ int Mapping::Run()
     // 5. Persist trajectory and point-cloud results after shutdown.
     CloseTimingLog();
     CloseIgGicpPairLog();
+    CloseIOctreeQueryLog();
     publish_subscribe_.SaveResults(config_, config_.map_manager_config().type);
     return 0;
 }

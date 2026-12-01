@@ -236,6 +236,36 @@ bool Config::Load(ros::NodeHandle& nh)
             maxIgGicpPairs_ = static_cast<int>(maxPairs);
         }
     }
+    nh.param<bool>("logging/i_octree_queries_en", isIOctreeQueryLogEnabled_, false);
+    if (isIOctreeQueryLogEnabled_)
+    {
+        if (map_manager_config_->type != MapType::IOctree)
+        {
+            ROS_FATAL("logging/i_octree_queries_en requires mapping/map_type=i_octree");
+            return false;
+        }
+        if (!nh.getParam("logging/i_octree_queries_start_sec", iOctreeQueryStartSec_) ||
+            !nh.getParam("logging/i_octree_queries_end_sec", iOctreeQueryEndSec_) ||
+            !std::isfinite(iOctreeQueryStartSec_) || !std::isfinite(iOctreeQueryEndSec_) ||
+            iOctreeQueryStartSec_ < 0.0 || iOctreeQueryEndSec_ <= iOctreeQueryStartSec_)
+        {
+            ROS_FATAL(
+                "i-Octree query logging requires finite 0 <= i_octree_queries_start_sec < i_octree_queries_end_sec");
+            return false;
+        }
+
+        maxIOctreeQueries_ = 20000;
+        XmlRpc::XmlRpcValue maxQueries;
+        if (nh.getParam("logging/i_octree_queries_max_queries", maxQueries))
+        {
+            if (maxQueries.getType() != XmlRpc::XmlRpcValue::TypeInt || static_cast<int>(maxQueries) <= 0)
+            {
+                ROS_FATAL("logging/i_octree_queries_max_queries must be a positive integer");
+                return false;
+            }
+            maxIOctreeQueries_ = static_cast<int>(maxQueries);
+        }
+    }
     // 实验可显式隔离输出，避免覆盖编译时目录中的已有地图和轨迹。
     nh.param<std::string>("output/root_dir", root_dir_, root_dir_);
     if (root_dir_.empty())

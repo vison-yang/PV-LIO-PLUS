@@ -357,6 +357,61 @@ TEST(IOctreeAdapter, LifecycleRangeDegeneracyAndWindow) {
     map.clear(); EXPECT_FALSE(map.initialized()); EXPECT_TRUE(map.snapshot()->empty());
     map.update(plane,2); EXPECT_EQ(map.size(),5u);
 }
+
+/** @brief 诊断保留查询顺序和原生五邻，开启后匹配与拒绝结果逐项一致。 */
+TEST(IOctreeAdapter, QueryDiagnosticsKeepNativeOrderAndRejection)
+{
+    MapManagerConfig config;
+    config.type                = MapType::IOctree;
+    config.nearest_max_range   = 5.0;
+    config.nearest_point_count = 6;
+    MapManager map(config);
+    const MapPointList plane{M(10, 10, 1), M(11, 10, 1), M(10, 12, 1), M(8, 9, 1), M(10, 7, 1), M(14, 10, 1)};
+    map.initialize(plane);
+
+    auto invalid            = M(11, 10, 1.25);
+    invalid.cov_world(0, 0) = std::numeric_limits<double>::quiet_NaN();
+    const MapPointList queries{M(60, 60, 1.25), M(10, 10, 1.25), invalid};
+    PlaneMatchList baseline, traced;
+    std::vector<V3D> rejected, tracedRejected;
+    IOctreeQueryDiagnostics diagnostics(queries.size());
+    map.search(queries, baseline, rejected);
+    map.search(queries, traced, tracedRejected, &diagnostics);
+    ASSERT_EQ(baseline.size(), 1U);
+    ASSERT_EQ(traced.size(), baseline.size());
+    EXPECT_DOUBLE_EQ(traced.front().distance, baseline.front().distance);
+    EXPECT_TRUE(traced.front().normal.isApprox(baseline.front().normal, 0.0));
+    ASSERT_EQ(rejected.size(), 2U);
+    ASSERT_EQ(tracedRejected.size(), rejected.size());
+    EXPECT_TRUE(tracedRejected[0].isApprox(rejected[0], 0.0));
+    EXPECT_TRUE(tracedRejected[1].isApprox(rejected[1], 0.0));
+
+    EXPECT_EQ(diagnostics[0].status_, IOctreeQueryStatus::OutOfRange);
+    EXPECT_EQ(diagnostics[0].cntNeighbors_, plane.size());
+    EXPECT_FALSE(diagnostics[0].signedResidualM_);
+    const auto &match = diagnostics[1];
+    EXPECT_EQ(match.status_, IOctreeQueryStatus::Matched);
+    EXPECT_EQ(match.cntNeighbors_, plane.size());
+    ASSERT_TRUE(match.signedResidualM_);
+    EXPECT_DOUBLE_EQ(*match.signedResidualM_, baseline.front().distance);
+    for (std::size_t rank = 0; rank < match.neighbors_.size(); ++rank)
+    {
+        const auto &point    = plane[rank].point_world;
+        const auto &neighbor = match.neighbors_[rank];
+        const std::array<float, 3> expected{float(point.x()), float(point.y()), float(point.z())};
+        EXPECT_EQ(neighbor.pointWorldM_, expected);
+        EXPECT_DOUBLE_EQ(neighbor.distanceSquaredM2_, (point - queries[1].point_world).squaredNorm());
+    }
+    EXPECT_EQ(diagnostics[2].status_, IOctreeQueryStatus::InvalidQuery);
+    EXPECT_EQ(diagnostics[2].cntNeighbors_, 0U);
+
+    map.initialize(MapPointList(plane.begin(), plane.begin() + 4));
+    map.search(queries, traced, tracedRejected, &diagnostics);
+    EXPECT_TRUE(traced.empty());
+    EXPECT_EQ(diagnostics[1].status_, IOctreeQueryStatus::TooFewNeighbors);
+    EXPECT_EQ(diagnostics[1].cntNeighbors_, 4U);
+    EXPECT_FALSE(diagnostics[1].signedResidualM_);
+}
 #endif
 }  // namespace
 

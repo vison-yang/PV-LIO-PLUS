@@ -1470,13 +1470,15 @@ PlaneMatch MapManager::FromVoxelPlusMatch(const voxel_map_plus_ns::ptpl &match)
     return result;
 }
 
-/**
- * @brief Searches the selected backend and returns common matches.
- * @param points Query points in LiDAR and world frames.
- * @param matches Accepted matches; cleared before filling.
- * @param non_match World-frame queries without a valid match.
- */
+/** @brief 查询选中的后端并填写公共匹配及未匹配世界点。 */
 void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+{
+    search(points, matches, non_match, nullptr);
+}
+
+/** @brief i-Octree 诊断槽由调用方按查询点数预分配，匹配继续走公共分发。 */
+void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
+                        IOctreeQueryDiagnostics *iOctreeDiagnostics)
 {
     if (config_.type == MapType::BIEVR)
         throw std::logic_error("BIEVR requires typed height observations, not PlaneMatch");
@@ -1533,7 +1535,7 @@ void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std
     }
     else if (config_.type == MapType::IOctree)
     {
-        search_i_octree(points, matches, non_match);
+        search_i_octree(points, matches, non_match, iOctreeDiagnostics);
     }
     else if (config_.type == MapType::IGLIOPlane)
     {
@@ -1546,9 +1548,10 @@ void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std
 }
 
 /** @brief 将 i-Octree 搜索委托给非拥有 adapter。 */
-void MapManager::search_i_octree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+void MapManager::search_i_octree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
+                                 IOctreeQueryDiagnostics *diagnostics)
 {
-    backend_i_octree::Search(i_octree_.get(), config_, points, matches, non_match);
+    backend_i_octree::Search(i_octree_.get(), config_, points, matches, non_match, diagnostics);
 }
 
 void MapManager::search_hvox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)

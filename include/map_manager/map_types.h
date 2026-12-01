@@ -11,6 +11,8 @@
  * @brief 地图管理器使用的公共类型。
  */
 
+#include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -95,6 +97,36 @@ struct PlaneMatch
 
 /** @brief 使用 Eigen 对齐分配器的点面匹配序列。 */
 using PlaneMatchList = std::vector<PlaneMatch, Eigen::aligned_allocator<PlaneMatch>>;
+
+/** @brief i-Octree 查询在点面观测构建中的终止阶段。 */
+enum class IOctreeQueryStatus
+{
+    NoTree,
+    InvalidQuery,
+    TooFewNeighbors,
+    OutOfRange,
+    FitRejected,
+    InvalidPlane,
+    Matched
+};
+
+/** @brief 原生最近邻及其原始距离，保留存点的 float 坐标和 double 距离。 */
+struct IOctreeQueryNeighbor
+{
+    std::array<float, 3> pointWorldM_{};
+    double distanceSquaredM2_ = 0.0;
+};
+
+/** @brief 可选的逐查询诊断，邻点顺序与生产平面拟合输入相同。 */
+struct IOctreeQueryDiagnostic
+{
+    std::array<IOctreeQueryNeighbor, NUM_MATCH_POINTS> neighbors_{};
+    std::size_t cntNeighbors_  = 0;  ///< 原生返回总数，超过五个时仍只保留前五个。
+    IOctreeQueryStatus status_ = IOctreeQueryStatus::NoTree;
+    std::optional<double> signedResidualM_;  ///< 成功拟合时保留有限的生产残差，单位米。
+};
+
+using IOctreeQueryDiagnostics = std::vector<IOctreeQueryDiagnostic>;
 
 /** @brief 活动局部地图的世界系轴对齐边界。 */
 struct MapWindow

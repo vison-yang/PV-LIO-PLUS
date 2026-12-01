@@ -26,6 +26,7 @@ class MapManager;
 class HVoxObservationGroup;
 struct MapManagerConfig;
 struct MapPoint;
+struct IOctreeQueryDiagnostic;
 namespace observation
 {
 class IgGicpObservation;
@@ -97,6 +98,11 @@ class Mapping
     void OpenIgGicpPairLog();
     void WriteIgGicpPairLog(const esekfom::dyn_share_datastruct<double>& data);
     void CloseIgGicpPairLog();
+    void OpenIOctreeQueryLog();
+    std::vector<IOctreeQueryDiagnostic> PrepareIOctreeQueryLog(std::size_t cntQueries);
+    void WriteIOctreeQueryLog(const std::vector<MapPoint, Eigen::aligned_allocator<MapPoint>>& points,
+                              const std::vector<IOctreeQueryDiagnostic>& diagnostics);
+    void CloseIOctreeQueryLog();
 
     // ---------------------------- Sensor lifecycle ----------------------------
     bool first_scan_         = true;
@@ -149,6 +155,11 @@ class Mapping
     std::size_t cntIgGicpPairsWritten_ = 0;
     double igGicpPairStampSec_         = 0.0;
     bool shouldLogIgGicpPairs_         = false;
+    std::ofstream iOctreeQueryOutput_;
+    std::size_t cntIOctreeQueriesWritten_ = 0;
+    std::size_t cntIOctreeQueryCallbacks_ = 0;
+    double iOctreeQueryStampSec_          = 0.0;
+    bool shouldLogIOctreeQueries_         = false;
     PointCloudXYZI::Ptr feats_with_correspondence_{new PointCloudXYZI()};
 
     static Mapping* active_instance_;

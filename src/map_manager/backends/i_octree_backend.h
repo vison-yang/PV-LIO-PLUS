@@ -27,7 +27,7 @@ std::unique_ptr<i_octree_native::Octree> Build(const MapManagerConfig &config, c
 void Update(i_octree_native::Octree &tree, const MapManagerConfig &config, const MapPointList &points);
 
 void Search(const i_octree_native::Octree *tree, const MapManagerConfig &config, const MapPointList &points,
-            PlaneMatchList &matches, std::vector<V3D> &nonMatch);
+            PlaneMatchList &matches, std::vector<V3D> &nonMatch, IOctreeQueryDiagnostics *diagnostics);
 
 std::size_t Retain(i_octree_native::Octree &tree, const MapWindow &window);
 
