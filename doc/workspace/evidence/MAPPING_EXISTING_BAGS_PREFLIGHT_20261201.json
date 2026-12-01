@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-01",
+  "scope": "Whole-bag input preflight and per-sequence sensor configurations for the twenty previously available mapping bags",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_mapping_preflight/20261201_round1/existing_bags",
+  "summary_sha256": "7cf5324d34a16996999a22b23c21cfd97c9ff3d2d9f02433220c4580912c69cd",
+  "script_sha256": "11a41eb17d6eb6f5adbc83575d814c0f3383d9b34662d30868ffcec815a5f8bf",
+  "source_catalog_sha256": "576986e3b18987e4f4be13fe71990705b0ff61e2849f0350d4c5535227bc9084",
+  "sensor_template_sha256": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968",
+  "scanned_bags": 20,
+  "candidate_windows": 20,
+  "messages_scanned": {
+    "lidar": 58041,
+    "imu": 1232835
+  },
+  "payload_integrity": {
+    "record_header_mismatch_count": 0,
+    "per_topic_header_order_violation_count": 0,
+    "scan_end_intervals_with_no_imu": 0,
+    "maximum_usable_imu_gap_ns": 6000000
+  },
+  "candidate_bounds": {
+    "bags_with_leading_unsupported_filtered_scan_end": 7,
+    "bags_with_trailing_unsupported_filtered_scan_end": 2,
+    "filtered_scan_counts_outside_imu_at_tail": [
+      4,
+      4
+    ]
+  },
+  "reference_calibration_reproduced_within_absolute_tolerance": 1e-12,
+  "boundaries": [
+    "Source profile extrinsics are composed from the catalog matrices. Sensor noise and spatial cuts use the shared experimental template.",
+    "Filtered scan ends mirror the SOLID point-time helper. A real node replay is still needed to verify queue behavior, scan-duration fallback and final accepted output.",
+    "These are batch inputs and candidate timing bounds. No configuration matrix runs were started."
+  ]
+}

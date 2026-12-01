@@ -26,6 +26,8 @@
 
 全量建图批测以集成完成为启动条件。25 条建图序列与 17 组现有合法配置组成 425 个候选任务，20 条已有 bag，5 条待转换。20 条 bag 的原始尾帧初筛中有 2 条超出末条 IMU 时刻，整袋时间和可用尾帧仍需按预处理逻辑核实。每组只保留 `run.log`、降采样 `map.pcd`、`trajectory.txt`。归档样例验证了三个输出文件，导出的 TXT 与原轨迹逐字节一致。 [输入与导出准备](doc/workspace/evidence/MAPPING_BATCH_PREP_20261201.json)
 
+已有的 20 条 bag 已完成全袋时间预检，按每条序列标定生成候选外参和回放窗。按 SOLID 点时标与过滤条件估算，有 7 条序列在起始处各有一帧的帧尾早于首样本，前期尾帧初筛发现的两条各有 4 帧帧尾晚于末样本。后续节点回放核对实际同步排空与输出。 [逐序列预检证据](doc/workspace/evidence/MAPPING_EXISTING_BAGS_PREFLIGHT_20261201.json)
+
 ## 1. 项目演进与目标
 
 PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 ikd-tree，并使用点与平面的不确定性形成滤波观测；工作区保留其作者基线于 `src/PV-LIO`（`494c27f6`，完整 SHA 见源码清单）。PV-LIO-PLUS 随后集成 VoxelMapPlus（VoxelMap++），再大幅重构、优化代码框架，继续加入更多地图及其对应匹配与残差路径。
