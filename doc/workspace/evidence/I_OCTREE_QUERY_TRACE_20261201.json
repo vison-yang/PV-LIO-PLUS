@@ -1,0 +1,180 @@
+{
+  "date": "2026-12-01",
+  "source_commit": "efdc56244d4830227cec00ca4bbdbf28d0f3166f",
+  "build_snapshot_base": "5c6c37a5e00bdfee72e39387374a52dacb7a2d88",
+  "build_input_manifest_sha256": "30e335b0d76c12518906db2c75ca18b0bffbd851742f345352689a0a763c0917",
+  "build_patch_sha256": "9311320942462510f3e4a85fe7c413212dfde5e5c2f50be499edbbd58a3d3d21",
+  "node_sha256": "6be56de9c91ee34f1823311fb983e31a1e39165a0661f413ccf5bea0a9d901bd",
+  "archive": "/home/yxy/output/agent/pv_lio_plus_octree_query_trace/20261201_round1",
+  "build": {
+    "node_exit_code": 0,
+    "ldd_r_unresolved": 0,
+    "ctest_passed": 2,
+    "gtests_by_target": {
+      "pv_lio_plus_i_octree_tests": 12,
+      "pv_lio_plus_map_contract_tests": 19
+    },
+    "artifact_hashes_sha256": {
+      "gtest-pv_lio_plus_i_octree_tests.xml": "71821832ae506607a6983b7b4b7407746ead4b163a579e60e7686cd1004263d1",
+      "gtest-pv_lio_plus_map_contract_tests.xml": "4b84928b09b31337beb85d8adf79186522855338297704137170f7ec6c7c0809",
+      "ctest.log": "98206c5bab08e7c00522d81b5c567f5577fd13170ad14ca49de85dbafd0219fe",
+      "ldd_r.log": "fff8c2c11f9b19123ba8fdef7ddb5476545ef6520d9fa4d7c907863fb6fc279f",
+      "build_node.log": "1621ea989254c5f07ecd4276e6888fa2844a66657f666f0095fb151e98dac10b",
+      "build_tests.log": "9a6b0848c3680357058bd7c6991587ef597678566d6cbfbf0d3af4167fabd48c"
+    }
+  },
+  "input": {
+    "dataset_reference": "SOLID record 01",
+    "bag_sha256": "0e01bca27ae119dc9f04bf736b55dc2f5fbb500389fc944102f07f6d7816e694",
+    "record_window_ns_inclusive": [
+      12614334000000,
+      12615804000000
+    ],
+    "rate": 0.5,
+    "messages_per_run": {
+      "/lidar/data": 14,
+      "/s316_imu": 291
+    },
+    "topic_counts_and_payload_hashes_identical_all_runs": true,
+    "trace_window_lidar_end_sec_half_open": [
+      12615.75,
+      12615.85
+    ],
+    "trace_max_queries": 20000,
+    "search_radius_m": 5.0,
+    "window_half_extent_m_when_enabled": 8.0
+  },
+  "replays": {
+    "summaries_sha256": {
+      "off": "10f9b5ab4384632914bde45f05294cf5fad37ac6411800629596a03f1d60e91e",
+      "on": "0835a2e2874e29d2149bf985fa3058dfba294a40db6f37b9d32a1cdfd131f866",
+      "untraced_window_off": "70d4d8da5b02eab6aa84747bbdf4e5da623532f3ea482b9604aa9a8afb68b220"
+    },
+    "trace_csv_sha256": {
+      "off": "73dd549355e4800548a6f39e216c57e1a7ee3aa99e56879f2e79fee4d0836975",
+      "on": "aa98f287d486be8330603f818caefce8d73ebce9b92bd85708dbca43f2a0ade6"
+    },
+    "trajectory_and_odometry_count_each": 2,
+    "output_stamps_ns": [
+      12615699065223,
+      12615799068307
+    ],
+    "natural_eof_and_final_supported_output_each": true,
+    "node_and_master_exit_codes_each": [
+      0,
+      0
+    ],
+    "commands_sha256": "c9c21410f528a3993c02266b6b086b2f8bba4e2b842c319c3f5c218405f73c92",
+    "trace_runner_sha256": "2aee38e2b472e0cad28cf4f25e8fdb07f678b4525bbf83a5bb09cc2da127ae29",
+    "window_probe_sha256": "173d23c62674ded93f541434f7376c4ea8f3a67e6455cdf0e1b3f7d8e1a9665d",
+    "harness_sha256": "5e4608ce73a9a7367c88cea45244aa0b9338cc3eda67d561fbf26fc1f82506c1"
+  },
+  "native_query_comparison": {
+    "comparison_summary_sha256": "77184c32e36f00bb648d8f78ca43c573b4e18950646953fa2308c7494dca1f0f",
+    "first_callback_csv_sha256": "2d6c51b3ab3e551e61d323c6dd09a112dd387a10c2ef5bcce34cf1d5c548dbb8",
+    "first_frame_pose_equal": true,
+    "second_frame_lidar_scan_exact_equal": true,
+    "first_map_points_off_on": [
+      11681,
+      10074
+    ],
+    "on_map_equals_closed_box_retained_multiset": true,
+    "second_frame_first_callback": {
+      "off_queries": 1237,
+      "on_queries": 1237,
+      "paired_by_index": 1237,
+      "first_callback_query_counts_equal": true,
+      "indices_equal": true,
+      "query_world_xyz_exact_equal_count": 1237,
+      "query_world_xyz_exact_equal_all": true,
+      "query_world_displacement_m": {
+        "count": 1237,
+        "max": 0.0,
+        "p50": 0.0,
+        "p95": 0.0
+      },
+      "neighbors_same_order_count": 555,
+      "neighbors_same_multiset_count": 555,
+      "neighbor_order_changed_count": 682,
+      "neighbor_multiset_changed_count": 682,
+      "residual_abs_difference_m": {
+        "count": 671,
+        "max": 4.5775046357749005,
+        "p50": 0.0,
+        "p95": 3.5152520176500825
+      },
+      "status_transitions": [
+        {
+          "off": "fit_rejected",
+          "on": "fit_rejected",
+          "count": 1
+        },
+        {
+          "off": "matched",
+          "on": "matched",
+          "count": 671
+        },
+        {
+          "off": "matched",
+          "on": "out_of_range",
+          "count": 565
+        }
+      ],
+      "still_matched_with_changed_neighbors": 117,
+      "fifth_neighbor_in_range": {
+        "off": 1237,
+        "on": 672
+      },
+      "squared_distances_by_rank": {
+        "increased": 3410,
+        "equal": 2775,
+        "decreased": 0
+      },
+      "max_abs_query_residual_m_when_matched": {
+        "off": 0.6977327991125408,
+        "on": 4.564506232506551
+      }
+    },
+    "all_callbacks": {
+      "off": {
+        "callback_count": 4,
+        "matches_by_callback": [
+          1236,
+          1236,
+          1236,
+          1236
+        ]
+      },
+      "on": {
+        "callback_count": 5,
+        "matches_by_callback": [
+          671,
+          689,
+          694,
+          684,
+          683
+        ]
+      }
+    },
+    "neighbor_verification": {
+      "native_neighbors_in_map_snapshot": true,
+      "fifth_neighbor_gate_matches_recorded_status": true,
+      "independent_nearest_five_squared_distance_max_abs_error_m2": 1.1368683772161603e-13
+    }
+  },
+  "trace_on_off_with_same_window_off": {
+    "untraced_run_has_no_csv": true,
+    "bitwise_equal_artifact_sha256": {
+      "poses.json": "db8e5109e998b13d2c176b3046d331cdd111ca6a4b87ca90f523c301608399cd",
+      "pv_lio_i_octree.pcd": "926d39da87d03e90bed5814973874b368ab4323ee8606c2c1cbcad73454475a8",
+      "pv_lio_i_octree_pos.txt": "e542fcd14ec3098dc4f75d6143950ae0084805e77b48ab07376657cc31525cca"
+    },
+    "registered_lidar_and_native_map_arrays_identical": true
+  },
+  "boundaries": [
+    "The comparison holds the world query coordinates fixed in the second frame first observation callback. After that callback both filters iterate with their own states.",
+    "The nearest-neighbor oracle uses published XYZ from the runtime tree and exact SciPy queries. It compares distances across equal-distance ties.",
+    "The 0.1 m fit gate applies to supporting neighbor points. The recorded signed residual evaluates the fitted plane at the world query.",
+    "The control establishes trace-on/off output equivalence for this two-frame run. This experiment provides neither historical Avia crash attribution nor independent trajectory truth or controlled performance."
+  ]
+}

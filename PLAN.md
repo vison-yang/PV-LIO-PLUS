@@ -12,13 +12,13 @@
 | --- | --- | --- |
 | 阶段 1–2：原有六后端、R-VoxelMap、hVox | 已接入，契约/观测与独立历史记录齐全 | 各自已有短/长回归；当前配置拆分后的默认值不自动继承旧回归效果。 |
 | 阶段 3：i-Octree 原生地图 | 已接入并完成隔离数值检查 | 原实现已有短/长回归；拆分 adapter 的当前运行证据独立记录于阶段 4。 |
-| 阶段 4：MapManager 拆分试点 | i-Octree 非拥有 adapter 已接入。已修正空云去畸变、LiDAR/IMU 同步与首点重复补偿 | 两次修复后均有完整 Avia 回归，每轮输出 899 帧。8 m 窗口的原生保留点集与闭方盒一致。历史崩溃触发链、原生迭代配对和受控性能待查。 |
+| 阶段 4：MapManager 拆分试点 | i-Octree 非拥有 adapter 已接入。已修正空云去畸变、LiDAR/IMU 同步与首点重复补偿 | 两次修复后均有完整 Avia 回归，每轮输出 899 帧。已确认 8 m 窗口的原生保留点集和次帧首回调失配原因。历史崩溃触发链及受控性能待查。 |
 | 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 支持默认点面及可选 `ig_lio_gicp_irls` | GICP 合成与 30 秒、197.190 秒回放通过。已核验 3 帧逐配对残差和位姿信息谱。长窗差异成因、独立精度与噪声标定待验。 |
 | 阶段 6：BIEVR / Hybrid | `bievr` 高度图变体已接入；Hybrid 等待输入 | BIEVR 完成原记录短窗、197.190 秒支持窗及第二条 X3 建图序列短窗。两档高度噪声尺度回放完整，标定与精度待验。Hybrid 等待真实逐点语义和类别策略。 |
 | 阶段 7–8：LIO-GVM 与论文储备 | LIO-GVM 缺作者定制头；论文储备未进入实施 | 前置条件满足前不增加 selector。 |
 | 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 短窗对照，GenZ 已补 197.190 秒 IMU 支持窗。自适应关联待做。 |
 
-第一类剩余重点是定位 i-Octree 的 Avia 历史崩溃触发链并采集小窗口原生迭代配对，使用参考几何标定 BIEVR 高度噪声，以及复查 GICP 长窗差异成因与独立精度。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类的自适应关联另行实施。
+第一类剩余重点是定位 i-Octree 的 Avia 历史崩溃触发链，使用参考几何标定 BIEVR 高度噪声，以及复查 GICP 长窗差异成因与独立精度。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类的自适应关联另行实施。
 
 11 月 17 日的 i-Octree adapter 30 秒回归与 BIEVR、iG-LIO 点面变体 197.190 秒 IMU 支持窗回归保留各自的输入、源码和二进制身份。 [地图专项与长窗验收](doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)
 
@@ -147,7 +147,8 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - 11 月 30 日用同一节点、30 秒记录窗和标定检查 i-Octree 局部窗口。关闭窗口时轨迹和 PCD 与同节点历史记录逐字节相同。8 m 和 20 m 窗口裁剪后产生明显轨迹差异，30 m 的保存位姿一致。 [局部窗口试验](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 - 对 `d11834a` 和 `480d8a6` 隔离构建，使用同一原生 Avia 输入。空帧前缀两侧各完成两轮，701 帧完整里程计在序列号归零后逐帧字节一致。完整 10 秒窗只有一对成功结果可比，899 帧同样一致。拆分前另两轮在 `bounds_distance` 收到 SIGSEGV，需继续定位坏指针来源。 [历史 A/B 与失败日志索引](doc/workspace/evidence/I_OCTREE_ADAPTER_AB_20261130.json)
 - 空扫描去畸变跳过空数组并继续传播 IMU。同步器丢弃无可用 IMU 的 LiDAR 帧，LiDAR 回跳时清除挂起帧和两条队列。修复后 Avia 完整窗三轮均独立完成，每轮 899 条完整里程计和累计 PCD 与成功基线逐字节一致。修复前主线另一次 SIGSEGV 位于 `knn_search`，触发链仍待定位。 [传感器链路回归](doc/workspace/evidence/SENSOR_CHAIN_FIX_20261130.json)
-- 实际抓取 8 m 窗口首帧的原生地图，与闭方盒裁剪结果逐点一致。两组离线共用次帧的点和同一校正后位姿，5 m 内能找到五近邻的查询从 1237 降至 672。原生迭代配对与预测位姿仍待采集。 [窗口保留与查询复算](doc/workspace/evidence/I_OCTREE_WINDOW_PROBE_20261130.json)
+- 实际抓取 8 m 窗口首帧的原生地图，与闭方盒裁剪结果逐点一致。两组离线共用次帧的点和同一校正后位姿，5 m 内能找到五近邻的查询从 1237 降至 672。 [窗口保留与查询复算](doc/workspace/evidence/I_OCTREE_WINDOW_PROBE_20261130.json)
+- 12 月 1 日采集次帧的生产查询。首回调 1237 个世界系查询坐标逐项一致，8 m 窗口使 565 个有效匹配因第五近邻超出 5 m 被拒，另有 117 个匹配换邻点后仍通过。固定关闭窗口时，开关诊断的两帧轨迹及累计 PCD 逐字节相同。 [诊断配置与结果](doc/MAP_MANAGER_REFACTOR_PLAN.md#i-octree-原生查询诊断) · [原生查询证据](doc/workspace/evidence/I_OCTREE_QUERY_TRACE_20261201.json)
 - 继续修复逆序遍历的首点重复去畸变。合成测试用点时刻与 IMU 段确定唯一补偿角，修复后由 −0.5625 rad 恢复为 −0.25 rad。Avia 两轮各 899 帧，修复后二者完整位姿及累计 PCD 一致。相对上一版，Avia 估计位置最大差为 0.439 m，SOLID GICP 30 秒窗最大差为 0.031 m。 [首点去畸变证据](doc/workspace/evidence/DESKEW_FIRST_POINT_20261130.json)
 
 ### 阶段 5：iG-LIO 点面地图与可选 GICP 观测
