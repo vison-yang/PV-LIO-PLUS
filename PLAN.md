@@ -28,6 +28,8 @@
 
 12 月 1 日 17:06 按要求暂停批测。已落盘并复核 202/425 组，11 条序列已跑完全部 17 个配置。已启动回放均结束，排队未启动 ROS 的组列入剩余 223 组。完成项、待跑项及文件哈希已保存在本地检查点，自动续跑已关闭。 [阶段暂停记录](doc/workspace/evidence/MAPPING_BATCH_CHECKPOINT_20261201.json)
 
+原始数据迁到 `/data` 后，按当前建图清单在 `/data/bag/` 重建 26 条 LiDAR/IMU bag，并加入现已定位的 SOLID 记录 01。26 条通过全袋预检。此前 202 组涉及的 12 条序列，各自原选窗内的两个话题按顺序规范化序列号后的消息哈希、计数、标定和传感器配置均一致。迁移清单共 442 组，其中 202 组具备复用条件，240 组需要回放。 [迁移与输入等价性记录](doc/workspace/evidence/MAPPING_DATA_RELOCATION_20261201.json)
+
 已有的 20 条 bag 已完成全袋时间预检，按每条序列标定生成候选外参和回放窗。按 SOLID 点时标与过滤条件估算，有 7 条序列在起始处各有一帧的帧尾早于首样本，前期尾帧初筛发现的两条各有 4 帧帧尾晚于末样本。后续节点回放核对实际同步排空与输出。 [逐序列预检证据](doc/workspace/evidence/MAPPING_EXISTING_BAGS_PREFLIGHT_20261201.json)
 
 另有 5 条 S3 bag 已转换并通过全袋预检。第 25 条序列按授权跳过载荷截断的 `4624.242820.pcd`，保留其余 2738 帧 LiDAR 和全部 55547 条 IMU，原始数据保留。相邻两帧的 699.900 ms 间隔包含原始已有的 599.897 ms 间隔。25 条序列组成 425 个预检候选任务，其中 17 个使用带缺帧说明的输入。 [首轮转换证据](doc/workspace/evidence/MAPPING_BAG_CONVERSION_20261201.json) · [跳帧、索引和预检证据](doc/workspace/evidence/MAPPING_SKIP_ONE_20261201.json)

@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-01T21:09:32+08:00",
+  "stage": "relocated_bags_and_preflight",
+  "source_root": "/data",
+  "bag_root": "/data/bag",
+  "dataset_scope": {
+    "sequences": 26,
+    "x3": 19,
+    "s3": 7,
+    "added_sequence": "X3_Gen_3_43455_2026-09-24_17-29-45"
+  },
+  "conversion": {
+    "mode": "LZ4, LiDAR and IMU",
+    "topics": {
+      "/lidar/data": 71986,
+      "/s316_imu": 1514374
+    },
+    "historical_bag_container_sha256_matches": 5,
+    "new_bag_container_sha256": 21,
+    "checks": [
+      "All record and header timestamp indexes verified against the raw files",
+      "LiDAR sample payloads matched the previous converter serialized bytes for 80 messages",
+      "IMU sample payloads matched for 78 messages",
+      "Calibration hashes checked for all 26 sequences"
+    ],
+    "free_bytes_after": 30010494976
+  },
+  "historical_reuse": {
+    "cases": 202,
+    "sequences": 12,
+    "criteria": [
+      "Check each case log against the historical checkpoint and compare the actual monitored stream counts and hashes",
+      "Match calibration and generated sensor profile SHA-256 and exact inclusive nanosecond windows",
+      "Match ordered serialized payloads per topic after normalizing only Header.seq",
+      "Verify record and header timestamps agree and the two streams have no equal record timestamps in the matched windows"
+    ]
+  },
+  "matrix": {
+    "maps": 11,
+    "configs": 17,
+    "planned_cases": 442,
+    "ready_cases": 442,
+    "blocked_cases": 0,
+    "cases_remaining_for_replay": 240
+  },
+  "source_exception": {
+    "sequence": "S3_Gen_2_AWD_00589_2026-11-20_16-21-00",
+    "file": "/data/S3/S3_Gen_2_AWD_00589_2026-11-20_16-21-00/cloud/4624.242820.pcd",
+    "reason": "truncated binary PCD; user authorized exclusion of this frame",
+    "pcd_sha256": "5f35376a10120063b78ec45775c1730e0661f7259d3c39ec9e284b62a44d5c05",
+    "expected_payload_bytes": 1277952,
+    "actual_payload_bytes": 786217,
+    "skipped_lidar_record_ns": 4624242820000,
+    "lidar_messages_before": 2739,
+    "lidar_messages_after": 2738,
+    "imu_messages_unchanged": 55547,
+    "gap_from_retained_previous_to_skipped_source_ns": 599897000,
+    "gap_between_retained_neighbors_ns": 699900000,
+    "conversion_summary": "/home/yxy/output/agent/pv_lio_plus_mapping_bag_conversion/20261201_skip_one/summary.json",
+    "conversion_summary_sha256": "402a7058b3a6e5a5543e381989205dd10ae08e908f48322132f1c8f59531622c",
+    "source_gap_diagnostic": "/home/yxy/output/agent/pv_lio_plus_mapping_bag_conversion/20261201_skip_one/source_gap_diagnostic.json",
+    "source_gap_diagnostic_sha256": "0f6256597f4a7f2311c4f67d427d9be8e16c3c98b85ee879029d5310fefecce1"
+  },
+  "inputs_and_scripts": {
+    "catalog": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_datasets_relocated_20261201.json",
+      "sha256": "93b90a7cd44ed47fccab75f1f8ffaa9c3ca9809cb359cccde1de8b4610c0204b"
+    },
+    "matrix": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_batch_plan_relocated_20261201.json",
+      "sha256": "be3d3ea51118b5b51f09df743d4862f16fc16299f7cb4a4ace37d4fdc747b323"
+    },
+    "inputs": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_inputs_relocated_20261201.json",
+      "sha256": "49fcd8d9b2566d0a0f3120d0280600611c550f2794a2c91eb530728f18122eb8"
+    },
+    "conversion": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_bag_restore_20261201/summary.json",
+      "sha256": "14e93e3aaaa5c47b28d8b2a9f0688674a70f33f98e63585bebfdaa6928fb9d8e"
+    },
+    "preflight": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_mapping_relocated_checks_20261201/summary.json",
+      "sha256": "57ac6bf7441ec871594b3bb5aee3a9376d95e7281dba94528d3cacc7400c5fbc"
+    },
+    "historical_checkpoint": {
+      "path": "/home/yxy/src/lio_map_ws/output/pv_lio_plus_mapping_batch_checkpoint_20261201.json",
+      "sha256": "564623962f631bd906b840d698ddd9e50660cc8ed8ef47cae0675a1203f3d32b"
+    },
+    "converter": {
+      "path": "/home/yxy/src/scripts/agent/pv_lio_restore_mapping_bags_20261201.py",
+      "sha256": "2c0b5ecf00e6fcea58bbb4be7109102683100d2ed6d969f5a54f7503d8ce3643"
+    },
+    "preflight_script": {
+      "path": "/home/yxy/src/scripts/agent/pv_lio_mapping_relocated_preflight_20261201.py",
+      "sha256": "3267e3fd0e55859be2a12976a4a21d13588f88db5e316c8c067e3b193c6ed028"
+    }
+  },
+  "runtime_state": "Conversion and full bag preflight complete. This record predates new runtime replays."
+}
