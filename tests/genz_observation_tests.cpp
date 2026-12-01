@@ -369,6 +369,86 @@ TEST(GenzObservationGuard, RollsBackAnIntermediateCorrection)
     }
 }
 
+using DiagonalTestFilter = esekfom::esekf<state_ikfom, 12, input_ikfom>;
+
+/** @brief 为真实滤波器提供可控的单轴约束和线性化失效时序。 */
+struct DiagonalTestInput
+{
+    int cntRows_;
+    int cntValidCallbacks_;
+    int cntCallbacks_ = 0;
+    bool hasIntermediateCorrection_ = false;
+};
+
+DiagonalTestInput* g_diagonalInput = nullptr;
+
+/** @brief 每一行观测位置 X，信息为 4 m⁻²，目标位置为 0.5 m。 */
+void ObserveDiagonalTest(state_ikfom& state, esekfom::dyn_share_datastruct<double>& data)
+{
+    auto& input = *g_diagonalInput;
+    input.hasIntermediateCorrection_ |= std::fabs(state.pos.x()) > 1e-8;
+    data.valid = ++input.cntCallbacks_ <= input.cntValidCallbacks_;
+    if (!data.valid) return;
+
+    data.h_x = Eigen::MatrixXd::Zero(input.cntRows_, 12);
+    data.h_x.col(0).setOnes();
+    data.h = Eigen::VectorXd::Constant(input.cntRows_, 0.5 - state.pos.x());
+    data.R = Eigen::VectorXd::Constant(input.cntRows_, 4.0);
+}
+
+/** @brief 没有后验的观测不能写图，即使已经产生中间状态。 */
+TEST(DiagonalObservationUpdate, RestoresPredictionWhenNoPosteriorIsCommitted)
+{
+    for (int cntValidCallbacks : {0, 1})
+    {
+        const state_ikfom predicted;
+        const auto predictedCov = DiagonalTestFilter::cov::Identity();
+        DiagonalTestFilter filter(predicted, predictedCov);
+        std::array<double, state_ikfom::DOF> limits;
+        limits.fill(1e-6);
+        filter.init_dyn_share(get_f, df_dx, df_dw, ObserveDiagonalTest, 1, limits.data());
+        DiagonalTestInput input{24, cntValidCallbacks};
+        g_diagonalInput = &input;
+        bool hasPosterior = true;
+        EXPECT_FALSE(filter.update_iterated_dyn_share_diagonal(&hasPosterior));
+        g_diagonalInput = nullptr;
+
+        EXPECT_EQ(input.cntCallbacks_, 2);
+        EXPECT_EQ(input.hasIntermediateCorrection_, cntValidCallbacks == 1);
+        EXPECT_FALSE(hasPosterior);
+        Eigen::Matrix<double, state_ikfom::DOF, 1> stateDelta;
+        filter.get_x().boxminus(stateDelta, predicted);
+        EXPECT_TRUE(stateDelta.isZero(1e-12));
+        EXPECT_TRUE(filter.get_P().isApprox(predictedCov, 0.0));
+        bool isMapUpdated = false;
+        CommitAcceptedMapUpdate(!hasPosterior, [&]() { isMapUpdated = true; });
+        EXPECT_FALSE(isMapUpdated);
+    }
+}
+
+/** @brief 使用一维闭式后验跨过旧少行分支，区分收敛和后验提交。 */
+TEST(DiagonalObservationUpdate, SupportsPositiveRowCountsBelowStateDimension)
+{
+    for (int cntRows : {0, 1, 22, 23, 24})
+    {
+        DiagonalTestFilter filter(state_ikfom{}, DiagonalTestFilter::cov::Identity());
+        std::array<double, state_ikfom::DOF> limits;
+        limits.fill(1e-6);
+        // 一轮迭代的大改变量不会标为收敛，但有观测时必须提交后验。
+        filter.init_dyn_share(get_f, df_dx, df_dw, ObserveDiagonalTest, 0, limits.data());
+        DiagonalTestInput input{cntRows, 1};
+        g_diagonalInput = &input;
+        bool hasPosterior = false;
+        EXPECT_FALSE(filter.update_iterated_dyn_share_diagonal(&hasPosterior));
+        g_diagonalInput = nullptr;
+
+        EXPECT_EQ(hasPosterior, cntRows > 0);
+        const double posteriorVariance = 1.0 / (1.0 + 4.0 * cntRows);
+        EXPECT_NEAR(filter.get_x().pos.x(), 0.5 * (1.0 - posteriorVariance), 1e-12);
+        EXPECT_NEAR(filter.get_P()(0, 0), posteriorVariance, 1e-12);
+    }
+}
+
 /** @brief 启动校验只允许 GenZ 和 ikdtree 默认权重配对。 */
 TEST(GenzObservationConfig, BackendWeightAndNumericDomain)
 {

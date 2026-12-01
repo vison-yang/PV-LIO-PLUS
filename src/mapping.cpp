@@ -1331,7 +1331,7 @@ void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
                    << geo_quat_.z << ',' << search_time_ << ',' << avg_search_time_ << ',' << eseikf_time_ << ','
                    << avg_eseikf_time_ << ',' << update_time_ << ',' << avg_update_time_ << ',' << total_time_ << ','
                    << avg_total_time_ << ',' << effective_feature_num_ << ',' << map_manager_->size() << ','
-                   << static_cast<int>(UsesObservationGuard() && isObservationRejected_) << ','
+                   << static_cast<int>(isObservationRejected_) << ','
                    << map_manager_->revision();
     if (igGicpObservation_)
     {
@@ -1490,7 +1490,9 @@ int Mapping::Run()
             bool bConverged;
             if (usesGuard)
                 bConverged = observation::RunGuardedUpdate(kf_, isObservationRejected_, [this]() {
-                    const bool isConverged = kf_.update_iterated_dyn_share_diagonal();
+                    bool hasPosterior = false;
+                    const bool isConverged = kf_.update_iterated_dyn_share_diagonal(&hasPosterior);
+                    if (!hasPosterior) isObservationRejected_ = true;
                     const auto& estimate   = kf_.get_x();
                     if (!kf_.get_P().allFinite() || !estimate.pos.allFinite() || !estimate.vel.allFinite() ||
                         !estimate.bg.allFinite() || !estimate.ba.allFinite() || !estimate.grav.get_vect().allFinite() ||
@@ -1503,7 +1505,11 @@ int Mapping::Run()
                     return isConverged;
                 });
             else
-                bConverged = kf_.update_iterated_dyn_share_diagonal();
+            {
+                bool hasPosterior = false;
+                bConverged = kf_.update_iterated_dyn_share_diagonal(&hasPosterior);
+                isObservationRejected_ = !hasPosterior;
+            }
             eseikf_time_ = ElapsedMilliseconds(t2);
             // Extract the corrected state and update the local map.
             state_point_ = kf_.get_x();
@@ -1513,7 +1519,7 @@ int Mapping::Run()
             geo_quat_.w  = state_point_.rot.coeffs()[3];
 
             const auto t3 = TimingClock::now();
-            observation::CommitAcceptedMapUpdate(usesGuard, isObservationRejected_, [this]() { UpdateMap(); });
+            observation::CommitAcceptedMapUpdate(isObservationRejected_, [this]() { UpdateMap(); });
             update_time_ = ElapsedMilliseconds(t3);
 
             // std::printf("BA: %.4f %.4f %.4f   \nBG: %.4f %.4f %.4f   \ng: %.4f %.4f %.4f\n",

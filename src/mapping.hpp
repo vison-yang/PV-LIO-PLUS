@@ -121,7 +121,7 @@ class Mapping
     std::size_t igGicpMapInitScanCount_ = 0;  ///< 预热起点，排除建图前扫描和初始地图帧。
     bool isIgGicpActive_ = false;            ///< 在预热结束后的第一帧固定切换。
     bool map_initialized_ = false;
-    bool isObservationRejected_ = false;  ///< 新观测在任一迭代拒绝后，本帧恢复预测且不写地图。
+    bool isObservationRejected_ = false;  ///< 未获有效后验或保护拒绝时，本帧只发布预测，跳过写图。
 
     // -------------------------- ROS transport state ---------------------------
     PublishSubscribe publish_subscribe_;

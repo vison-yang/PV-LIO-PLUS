@@ -253,13 +253,13 @@ TEST(GenzMapCommit, RejectsBothInsertionAndWindowMovement)
         manager.move_window(V3D::Zero(), V3D::Constant(32.0));
     };
     std::vector<V3D> neighbors;
-    pv_lio_plus::observation::CommitAcceptedMapUpdate(true, true, updateMap);
+    pv_lio_plus::observation::CommitAcceptedMapUpdate(true, updateMap);
     EXPECT_EQ(manager.point_count(), oldPointCount);
     EXPECT_FALSE(manager.window().initialized);
     ASSERT_TRUE(manager.FindIkdNeighbors(addition.point_world, neighbors));
     EXPECT_TRUE(neighbors.empty());
 
-    pv_lio_plus::observation::CommitAcceptedMapUpdate(true, false, updateMap);
+    pv_lio_plus::observation::CommitAcceptedMapUpdate(false, updateMap);
     EXPECT_GT(manager.point_count(), oldPointCount);
     EXPECT_TRUE(manager.window().initialized);
     ASSERT_TRUE(manager.FindIkdNeighbors(addition.point_world, neighbors));

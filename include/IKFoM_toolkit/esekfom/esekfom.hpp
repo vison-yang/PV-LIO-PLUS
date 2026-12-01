@@ -2101,16 +2101,16 @@ namespace esekfom
             }
         }
 
-        // iterated error state EKF update modified for Fast-LIO with a real diagonal R matrix.
-        bool update_iterated_dyn_share_diagonal()
+        /** @brief 使用对角观测信息更新状态；未提交后验时恢复预测。 */
+        bool update_iterated_dyn_share_diagonal(bool* hasPosterior = nullptr)
         {
+            if (hasPosterior) *hasPosterior = false;
             dyn_share_datastruct<scalar_type> dyn_share;
             dyn_share.valid    = true;
             dyn_share.converge = true;
             int t              = 0;
             state x_propagated = x_;
             cov P_propagated   = P_;
-            int dof_Measurement;
             double solve_time = 0;
 
             Matrix<scalar_type, n, 1> K_h;
@@ -2128,7 +2128,7 @@ namespace esekfom
                 //! --------------------------------- model --------------------------------- */
                 // std::printf("Measurement Time: %f\n", t_update_end - t_update_start);
 
-                if (!dyn_share.valid)
+                if (!dyn_share.valid || dyn_share.h_x.rows() == 0)
                 {
                     continue;
                 }
@@ -2142,7 +2142,6 @@ namespace esekfom
                 auto R_inv = dyn_share.R.asDiagonal();
 #endif
                 double solve_start = omp_get_wtime();
-                dof_Measurement    = h_x_.rows();
                 vectorized_state dx;
                 x_.boxminus(dx, x_propagated);
                 dx_new = dx;
@@ -2199,65 +2198,56 @@ namespace esekfom
                     }
                 }
 
-                if (n > dof_Measurement)
-                {
-                    std::printf("\n\n\n Too few measurement, n > dof_Measurement!!!\n\n\n");
-                    Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> h_x_cur = Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic>::Zero(dof_Measurement, n);
-                    h_x_cur.topLeftCorner(dof_Measurement, 12)                         = h_x_;
-                }
-                else
-                {
 #ifdef USE_sparse
-                    // Eigen::Matrix<scalar_type, n, n> b = Eigen::Matrix<scalar_type, n, n>::Identity();
-                    // Eigen::SparseQR<Eigen::SparseMatrix<scalar_type>, Eigen::COLAMDOrdering<int>> solver;
-                    spMt A     = h_x_.transpose() * h_x_;
-                    cov P_temp = (P_ / R).inverse();
-                    P_temp.template block<12, 12>(0, 0) += A;
-                    P_temp = P_temp.inverse();
-                    /*
-                    Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> h_x_cur = Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic>::Zero(dof_Measurement, n);
-                    h_x_cur.col(0) = h_x_.col(0);
-                    h_x_cur.col(1) = h_x_.col(1);
-                    h_x_cur.col(2) = h_x_.col(2);
-                    h_x_cur.col(3) = h_x_.col(3);
-                    h_x_cur.col(4) = h_x_.col(4);
-                    h_x_cur.col(5) = h_x_.col(5);
-                    h_x_cur.col(6) = h_x_.col(6);
-                    h_x_cur.col(7) = h_x_.col(7);
-                    h_x_cur.col(8) = h_x_.col(8);
-                    h_x_cur.col(9) = h_x_.col(9);
-                    h_x_cur.col(10) = h_x_.col(10);
-                    h_x_cur.col(11) = h_x_.col(11);
-                    */
-                    K_                              = P_temp.template block<n, 12>(0, 0) * h_x_.transpose();
-                    K_x                             = cov::Zero();
-                    K_x.template block<n, 12>(0, 0) = P_inv.template block<n, 12>(0, 0) * HTH;
-                    /*
-                    solver.compute(R_);
-                    Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> R_in_temp = solver.solve(b);
-                    spMt R_in =R_in_temp.sparseView();
-                    spMt K_temp = h_x.transpose() * R_in * h_x;
-                    cov P_temp = P_.inverse();
-                    P_temp += K_temp;
-                    K_ = P_temp.inverse() * h_x.transpose() * R_in;
-                    */
+                // Eigen::Matrix<scalar_type, n, n> b = Eigen::Matrix<scalar_type, n, n>::Identity();
+                // Eigen::SparseQR<Eigen::SparseMatrix<scalar_type>, Eigen::COLAMDOrdering<int>> solver;
+                spMt A     = h_x_.transpose() * h_x_;
+                cov P_temp = (P_ / R).inverse();
+                P_temp.template block<12, 12>(0, 0) += A;
+                P_temp = P_temp.inverse();
+                /*
+                Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> h_x_cur = Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic>::Zero(h_x_.rows(), n);
+                h_x_cur.col(0) = h_x_.col(0);
+                h_x_cur.col(1) = h_x_.col(1);
+                h_x_cur.col(2) = h_x_.col(2);
+                h_x_cur.col(3) = h_x_.col(3);
+                h_x_cur.col(4) = h_x_.col(4);
+                h_x_cur.col(5) = h_x_.col(5);
+                h_x_cur.col(6) = h_x_.col(6);
+                h_x_cur.col(7) = h_x_.col(7);
+                h_x_cur.col(8) = h_x_.col(8);
+                h_x_cur.col(9) = h_x_.col(9);
+                h_x_cur.col(10) = h_x_.col(10);
+                h_x_cur.col(11) = h_x_.col(11);
+                */
+                K_                              = P_temp.template block<n, 12>(0, 0) * h_x_.transpose();
+                K_x                             = cov::Zero();
+                K_x.template block<n, 12>(0, 0) = P_inv.template block<n, 12>(0, 0) * HTH;
+                /*
+                solver.compute(R_);
+                Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> R_in_temp = solver.solve(b);
+                spMt R_in =R_in_temp.sparseView();
+                spMt K_temp = h_x.transpose() * R_in * h_x;
+                cov P_temp = P_.inverse();
+                P_temp += K_temp;
+                K_ = P_temp.inverse() * h_x.transpose() * R_in;
+                */
 #else
 
-                    // 注意这里h_x_只包含前12维变量的J，为了提高计算速度只需要前12维与Rinv相乘，但是P_需要保留所有的维度
-                    Matrix<scalar_type, 12, Eigen::Dynamic> HT_Rinv = h_x_.transpose() * R_inv;
-                    cov P_temp                                      = P_.inverse();
-                    P_temp.template block<12, 12>(0, 0) += HT_Rinv * h_x_;
-                    // P_temp = (HT Rinv H + Pinv) Fast-LIO(Eq.20)
-                    // P_temp: n x n, HT_Rinv: 12 x 观测量  K_: n x 观测量
-                    // 所以需要取出P_temp.inverse()的前12列(因为按照nxn的naive实现方式，即使不取出前12列，HT_Rinv在12行之后的部分也是0，不影响求K_的值)
-                    Matrix<scalar_type, n, Eigen::Dynamic> K_ = (P_temp.inverse()).template block<n, 12>(0, 0) * HT_Rinv;
+                // 先验信息覆盖全状态，任意正观测行数均可累加前 12 列的测量信息。
+                Matrix<scalar_type, 12, Eigen::Dynamic> HT_Rinv = h_x_.transpose() * R_inv;
+                cov P_temp                                      = P_.inverse();
+                P_temp.template block<12, 12>(0, 0) += HT_Rinv * h_x_;
+                // P_temp = (HT Rinv H + Pinv) Fast-LIO(Eq.20)
+                // P_temp: n x n, HT_Rinv: 12 x 观测量  K_: n x 观测量
+                // 所以需要取出P_temp.inverse()的前12列(因为按照nxn的naive实现方式，即使不取出前12列，HT_Rinv在12行之后的部分也是0，不影响求K_的值)
+                Matrix<scalar_type, n, Eigen::Dynamic> K_ = (P_temp.inverse()).template block<n, 12>(0, 0) * HT_Rinv;
 
-                    K_x.setZero();  // = cov::Zero();
-                    K_x.template block<n, 12>(0, 0) = K_ * h_x_;
-                    K_h.setZero();
-                    K_h.template block<n, 1>(0, 0) = K_ * dyn_share.h;
+                K_x.setZero();  // = cov::Zero();
+                K_x.template block<n, 12>(0, 0) = K_ * h_x_;
+                K_h.setZero();
+                K_h.template block<n, 1>(0, 0) = K_ * dyn_share.h;
 #endif
-                }
 
                 //! --------------------------------- kernel --------------------------------- */
                 //! 状态更新
@@ -2353,12 +2343,16 @@ namespace esekfom
 
                     P_ = L_ - K_x.template block<n, 12>(0, 0) * P_.template block<12, n>(0, 0);
                     solve_time += omp_get_wtime() - solve_start;
+                    if (hasPosterior) *hasPosterior = true;
                     return dyn_share.converge;
                 }
                 solve_time += omp_get_wtime() - solve_start;
             }
 
-            return dyn_share.converge;
+            // 末尾无有效线性化时，恢复中途 boxplus 前的状态和协方差。
+            x_ = x_propagated;
+            P_ = P_propagated;
+            return false;
         }
 
         void change_x(state &input_state)

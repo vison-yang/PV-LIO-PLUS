@@ -412,7 +412,7 @@ TEST(IgGicpFrame, RollsBackOnSevenCorrespondencesAndRecoversNextFrame)
     filter.get_x().boxminus(stateDelta, predicted);
     EXPECT_TRUE(stateDelta.isZero(1e-12));
     EXPECT_TRUE(filter.get_P().isApprox(predictionCov, 0.0));
-    CommitAcceptedMapUpdate(true, run.isRejected_, insert);
+    CommitAcceptedMapUpdate(run.isRejected_, insert);
     EXPECT_EQ(map.Size(), originalSize);
 
     run.shouldDrop_ = false;
@@ -422,7 +422,7 @@ TEST(IgGicpFrame, RollsBackOnSevenCorrespondencesAndRecoversNextFrame)
     filter.get_x().boxminus(stateDelta, predicted);
     EXPECT_FALSE(stateDelta.isZero(1e-8));
     EXPECT_FALSE(filter.get_P().isApprox(predictionCov, 1e-8));
-    CommitAcceptedMapUpdate(true, run.isRejected_, insert);
+    CommitAcceptedMapUpdate(run.isRejected_, insert);
     EXPECT_EQ(map.Size(), originalSize + 1);
 }
 
