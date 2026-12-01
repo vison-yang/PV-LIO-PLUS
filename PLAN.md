@@ -30,6 +30,10 @@
 
 另有 5 条 S3 bag 已转换并通过全袋预检。第 25 条序列按授权跳过载荷截断的 `4624.242820.pcd`，保留其余 2738 帧 LiDAR 和全部 55547 条 IMU，原始数据保留。相邻两帧的 699.900 ms 间隔包含原始已有的 599.897 ms 间隔。25 条序列组成 425 个预检候选任务，其中 17 个使用带缺帧说明的输入。 [首轮转换证据](doc/workspace/evidence/MAPPING_BAG_CONVERSION_20261201.json) · [跳帧、索引和预检证据](doc/workspace/evidence/MAPPING_SKIP_ONE_20261201.json)
 
+25 条 bag 的两个话题时间索引均已与原始时间戳逐项核对，唯一排除项已在 S3 记录中注明。包含缺口的 20 秒 i-Octree 定向回放输出全部 181 个预期帧。缺口两侧帧尾与预检时间精确对应，末帧排空且正常退出。 [缺口回放证据](doc/workspace/evidence/MAPPING_SKIP_ONE_20261201.json)
+
+节点正常退出时输出 `PV_LIO_INPUT_SUMMARY`，可用实收 LiDAR/IMU 回调计数和队列剩余帧核对选窗。S3 PointCloud2 与 Avia Livox 短窗均核对了实收数、旁路输入哈希、末帧排空及进程退出。S3 样例按 0.2 m 体素独立复算 12090 个质心，导出目录只有 `run.log`、`map.pcd`、`trajectory.txt`，轨迹与节点 TXT 逐字节一致。 [节点接收与导出样例](doc/workspace/evidence/INPUT_SUMMARY_REPLAY_20261201.json)
+
 ## 1. 项目演进与目标
 
 PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 ikd-tree，并使用点与平面的不确定性形成滤波观测；工作区保留其作者基线于 `src/PV-LIO`（`494c27f6`，完整 SHA 见源码清单）。PV-LIO-PLUS 随后集成 VoxelMapPlus（VoxelMap++），再大幅重构、优化代码框架，继续加入更多地图及其对应匹配与残差路径。

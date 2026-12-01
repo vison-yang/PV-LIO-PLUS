@@ -84,5 +84,57 @@
     "The original file is preserved. Timestamp checks cover the full indexes. Payload equality was checked on selected LiDAR and IMU samples.",
     "The captured sequence already had gaps in the LiDAR header time series. Skipping the declared frame increased one neighboring gap by 100.003 ms.",
     "The full-bag preflight establishes a candidate input window. Batch jobs still require node-level message delivery, final supported output and clean exit checks."
-  ]
+  ],
+  "raw_timestamp_index_check_all_candidates": {
+    "sequence_count": 25,
+    "method": "Compare ROS bag record-time index multisets with the corresponding raw PCD filename and IMU text timestamp multisets.",
+    "all_match_after_declared_exclusion": true,
+    "scope": "Timestamp identity and completeness for LiDAR and IMU; this check does not compare all payload bytes."
+  },
+  "focused_gap_replay": {
+    "archive": "/home/yxy/output/agent/pv_lio_plus_mapping_bag_conversion/20261201_gap_replay",
+    "node_sha256": "6be56de9c91ee34f1823311fb983e31a1e39165a0661f413ccf5bea0a9d901bd",
+    "runner_sha256": "d2ace8e6c2cc5dbf8f71b015a8c9a3a7ee17da756126c588bdc0fa3327ccc9f8",
+    "summary_sha256": "4f958cab3dc560121034ba5226cdb3ea0a500f3323fd1c36f859c8a5b32389b7",
+    "frame_audit_sha256": "cad051bbac2544a81a98111a8cffb48d263b833275ace6706f5d6c1297b8a22a",
+    "sensor_profile_sha256": "dd1a626c0802e78714526f477775b1db03e095d0a27d008d419bb33478b238e1",
+    "backend": "i_octree",
+    "observation": "backend_default",
+    "record_window_ns_inclusive": [
+      4614000000000,
+      4634023000000
+    ],
+    "rate": 0.5,
+    "source_and_independent_monitor_inputs": {
+      "/lidar/data": 193,
+      "/s316_imu": 4051
+    },
+    "initialization_model_frame_counts": {
+      "first_scan": 1,
+      "imu_init": 10,
+      "map_init": 1,
+      "candidate_output": 181
+    },
+    "expected_and_observed_odometry_frames": 181,
+    "before_gap": {
+      "actual_odometry_ns": 4623729547954,
+      "expected_end_ns": 4623729547954,
+      "matched": true,
+      "new_imu_count": 40,
+      "record_ns": 4623642923000
+    },
+    "after_gap": {
+      "actual_odometry_ns": 4624429447580,
+      "expected_end_ns": 4624429447580,
+      "matched": true,
+      "new_imu_count": 142,
+      "record_ns": 4624342823000
+    },
+    "last_supported_output_stamp_ns": 4634020159796,
+    "natural_eof_and_final_supported_output": true,
+    "node_and_master_exit_codes": [
+      0,
+      0
+    ]
+  }
 }

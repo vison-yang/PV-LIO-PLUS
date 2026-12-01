@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-01",
+  "source_commit": "e19170e221974b879e57fc87dba088583ed79c26",
+  "build_snapshot_base": "845087db88aee754b7917e824ee858e2f318ff56",
+  "node_sha256": "aefd1d0fbecb10f6b35f27750f8a6e07867a4275dab2bf546428af81f53797fb",
+  "build_input_manifest_sha256": "069948a9d5d4477a71709efba490f9969ad6a8ede9cb218604091f56f6bd6d98",
+  "build_patch_sha256": "35cb7caa79ebbc37a2edc2ac430c030510aa4b752597520f0a96ca6ff25c3f23",
+  "incremental_build_exit_code": 0,
+  "ldd_r_unresolved": 0,
+  "archive": "/home/yxy/output/agent/pv_lio_plus_input_summary/20261201_round1",
+  "comparison_previous_node_sha256": "6be56de9c91ee34f1823311fb983e31a1e39165a0661f413ccf5bea0a9d901bd",
+  "replays": {
+    "s3_pointcloud2": {
+      "window_kind": "S3 gap regression, SOLID point timestamps",
+      "record_window_ns_inclusive": [
+        4614000000000,
+        4634023000000
+      ],
+      "rate": 0.5,
+      "node_input_summary": {
+        "lidar_received": 193,
+        "imu_received": 4051,
+        "pending_lidar": 0
+      },
+      "independent_input_counts_and_payload_hashes_match": true,
+      "odometry_frames": 181,
+      "last_output_stamp_ns": 4634020159796,
+      "both_neighboring_frames_across_gap_observed": true,
+      "natural_eof_and_drain": true,
+      "node_and_master_exit_codes": [
+        0,
+        0
+      ],
+      "current_summary_sha256": "5f33dc70117ebc24a54b82455bcbf63f34115b5261daddfdb4d83af7bf4a600e",
+      "control_summary_sha256": "4f958cab3dc560121034ba5226cdb3ea0a500f3323fd1c36f859c8a5b32389b7",
+      "current_runner_sha256": "c8b23fd267d26902d178a71bb6d6c79609db52f1ee99fa8c9b7869c9829ae23a",
+      "identical_current_and_control_artifact_sha256": {
+        "pv_lio_i_octree.pcd": "1cdaf4381e3938ef83ee2681ff146e6c09c46d0d2b3eb4cd88859b1ef968b7e7",
+        "pv_lio_i_octree_pos.txt": "2c0008f279e266d1e4bb7f79a7164ee771f65e53b0e6c3fd5492bb7b8276bd5e",
+        "gap_frame_audit.json": "cad051bbac2544a81a98111a8cffb48d263b833275ace6706f5d6c1297b8a22a"
+      }
+    },
+    "avia_livox": {
+      "window_kind": "Avia 10-second Livox regression",
+      "record_window_by_topic_ns": {
+        "start_ns": 1608799589684113877,
+        "lidar_end_ns_inclusive": 1608799599684113877,
+        "imu_end_ns_inclusive": 1608799599734113877
+      },
+      "rate": 0.25,
+      "node_input_summary": {
+        "lidar_received": 1001,
+        "imu_received": 2029,
+        "pending_lidar": 0
+      },
+      "independent_input_counts_and_payload_hashes_match": true,
+      "odometry_frames": 899,
+      "last_output_stamp_ns": 303799323345,
+      "natural_eof_and_drain": true,
+      "node_and_master_exit_codes": [
+        0,
+        0
+      ],
+      "current_summary_sha256": "976f892b9c4496ca15c7492c7f38a52a005e56940e5c9799a254a51bad62f6d1",
+      "control_summary_sha256": "e0533ee1e29dbff608e186415ac7778c2535c204061c298157c2dbe1aa4baeaf",
+      "identical_current_and_control_artifact_sha256": {
+        "pv_lio_i_octree.pcd": "3f6acbc2e49b881936540816a2ac241cbec07e22ee35bf800014593a9bb0034e",
+        "pv_lio_i_octree_pos.txt": "e1263512ba3fe22f2f341a3f92d8f19fc27d8b0a370155eedebb5f0f97022880",
+        "odometry.jsonl": "4e18745a8f52ed2eb130fe20739be5e27d8494622a5e0a7b25188d37295af59e"
+      }
+    }
+  },
+  "compact_export_sample": {
+    "from": "s3_pointcloud2",
+    "relative_output_dir": "export_contract",
+    "export_runner_sha256": "13e7533a23a466ed7e2bf9bb62318eec090fe9ca26166593ee2006574f694da4",
+    "voxel_leaf_m": 0.2,
+    "source_pcd_points": 2155224,
+    "exported_pcd_points": 12090,
+    "all_centroids_recomputed_max_float32_abs_difference": 0.0,
+    "trajectory_rows": 181,
+    "trajectory_identical_to_node_txt": true,
+    "retained_files_sha256": {
+      "map.pcd": "88593c70479e8ee24eb129d2fd4f01e39939bc344c6f12c80fcc1a94cde8b399",
+      "run.log": "060aac6d3756ea9e6c87ec10d17727b6548585357ed76674fe7eee6029f4c889",
+      "trajectory.txt": "2c0008f279e266d1e4bb7f79a7164ee771f65e53b0e6c3fd5492bb7b8276bd5e"
+    }
+  },
+  "boundaries": [
+    "Callback counts measure messages delivered to node callbacks, including pre-filtered input. Pending LiDAR measures frames still present in the synchronization queue.",
+    "Input hashes are from independent subscribers. Each comparison uses adjacent builds with the input-summary change as the only production difference.",
+    "Avia replay summary retains the harness historical source-baseline field. The current and control nodes are identified by the frozen build manifests and binary hashes above.",
+    "The compact export is a 20-second sample. The 425-job configuration matrix has not been executed."
+  ]
+}
