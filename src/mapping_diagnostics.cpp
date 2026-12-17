@@ -58,6 +58,7 @@
 
 #include "map_manager/map_config.h"
 #include "observation/ig_lio_gicp.h"
+#include "observation/weight_config.h"
 #include "utils.hpp"
 
 namespace pv_lio_plus
@@ -88,15 +89,11 @@ const char* IOctreeQueryStatusName(IOctreeQueryStatus status)
 }
 }  // namespace
 
-/** @brief 在进入 IKFoM 迭代前按 LiDAR 帧尾秒数确定本帧是否采集。 */
+/** @brief 重置本帧加权诊断，并按 LiDAR 帧尾时间选择详细采集窗口。 */
 void Mapping::PrepareFrameDiagnostics(double lidarEndTime)
 {
-    if (config_.observationWeightModel_ == "idw")
-    {
-        idwStats_        = {};
-        cntIdwCallbacks_ = 0;
-        idwTimeMs_       = 0.0;
-    }
+    if (config_.observationWeightModel_ == observation::WeightModel::Idw) idwDiagnostics_ = {};
+
     if (iOctreeQueryOutput_.is_open())
     {
         shouldLogIOctreeQueries_ =
@@ -159,7 +156,7 @@ void Mapping::OpenTimingLog()
     timing_output_ << "frame,stamp_sec,elapsed_sec,converged,pos_x_m,pos_y_m,pos_z_m,quat_w,quat_x,quat_y,quat_z,"
                    << "search_ms,search_avg_ms,ikf_update_ms,ikf_update_avg_ms,map_update_ms,map_update_avg_ms,"
                    << "total_ms,total_avg_ms,effective_points,map_size_native,observation_rejected,map_revision";
-    if (config_.observationWeightModel_ == "idw")
+    if (config_.observationWeightModel_ == observation::WeightModel::Idw)
     {
         timing_output_ << ",idw_callbacks,idw_ms,idw_voters,idw_weight_min,idw_weight_max,idw_weight_sum,"
                        << "idw_xy_min_before,idw_xy_max_before,idw_xy_min_after,idw_xy_max_after";
@@ -201,13 +198,14 @@ void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
                    << avg_total_time_ << ',' << effective_feature_num_ << ',';
     const auto stats = ReadMapStatistics();
     timing_output_ << stats.size_ << ',' << static_cast<int>(isObservationRejected_) << ',' << stats.revision_;
-    if (config_.observationWeightModel_ == "idw")
+    if (config_.observationWeightModel_ == observation::WeightModel::Idw)
     {
-        // 加权前后共用同一批匹配行，信息谱只描述世界系水平平移子块。
-        timing_output_ << ',' << cntIdwCallbacks_ << ',' << idwTimeMs_ << ',' << idwStats_.cntVoters_ << ','
-                       << idwStats_.minWeight_ << ',' << idwStats_.maxWeight_ << ',' << idwStats_.sumWeights_ << ','
-                       << idwStats_.minInfoBefore_ << ',' << idwStats_.maxInfoBefore_ << ',' << idwStats_.minInfoAfter_
-                       << ',' << idwStats_.maxInfoAfter_;
+        // 加权前后用同一批匹配行计算世界系水平平移信息谱，单位 m⁻²。
+        const auto& idwStats = idwDiagnostics_.lastStats_;
+        timing_output_ << ',' << idwDiagnostics_.cntCallbacks_ << ',' << idwDiagnostics_.elapsedMs_ << ','
+                       << idwStats.cntVoters_ << ',' << idwStats.minWeight_ << ',' << idwStats.maxWeight_ << ','
+                       << idwStats.sumWeights_ << ',' << idwStats.minInfoBefore_ << ',' << idwStats.maxInfoBefore_
+                       << ',' << idwStats.minInfoAfter_ << ',' << idwStats.maxInfoAfter_;
     }
     if (igGicpObservation_)
     {

@@ -19,6 +19,30 @@
 
 namespace pv_lio_plus
 {
+namespace
+{
+/** @brief 逐配对和逐查询日志都按 LiDAR 帧尾秒数选取左闭右开窗口。 */
+bool IsValidLogWindow(double startSec, double endSec)
+{
+    return std::isfinite(startSec) && std::isfinite(endSec) && startSec >= 0.0 && endSec > startSec;
+}
+
+/** @brief 缺省使用记录上限，显式值只接受 XML-RPC 正整数，避免浮点截断。 */
+bool ReadLogLimit(ros::NodeHandle& nh, const char* key, int& limit)
+{
+    limit = 20000;
+    XmlRpc::XmlRpcValue value;
+    if (!nh.getParam(key, value)) return true;
+    if (value.getType() != XmlRpc::XmlRpcValue::TypeInt || static_cast<int>(value) <= 0)
+    {
+        ROS_FATAL("%s must be a positive integer", key);
+        return false;
+    }
+    limit = static_cast<int>(value);
+    return true;
+}
+}  // namespace
+
 /** @brief 创建后端和预处理配置，并读取构建时指定的输出目录。 */
 Config::Config() : map_manager_config_(new MapManagerConfig), preprocess_(new Preprocess)
 {
@@ -32,7 +56,7 @@ Config::~Config() = default;
 /** @brief 读取 ROS 参数，并在创建后端前校验已启用的观测组合。 */
 bool Config::Load(ros::NodeHandle& nh)
 {
-    // ---------------------------- Common parameters --------------------------
+    // 输入话题和发布开关。
     nh.param<double>("time_offset", lidar_time_offset_, 0.0);
     nh.param<bool>("publish/path_en", path_pub_en_, true);
     nh.param<bool>("publish/scan_publish_en", scan_pub_en_, true);
@@ -43,7 +67,54 @@ bool Config::Load(ros::NodeHandle& nh)
     nh.param<std::string>("common/imu_topic", imu_topic_, "/livox/imu");
     nh.param<bool>("common/time_sync_en", time_sync_en_, false);
 
-    // ----------------------------- Mapping parameters ------------------------
+    // 观测依赖地图类型和采样尺度，诊断配置还需检查已选观测。
+    if (!LoadMapConfig(nh) || !LoadObservationConfig(nh)) return false;
+
+    // IMU 传播噪声、点云测量噪声与结果输出。
+    nh.param<double>("noise_model/ranging_cov", ranging_cov_, 0.02);
+    nh.param<double>("noise_model/angle_cov", angle_cov_, 0.05);
+    nh.param<double>("noise_model/gyr_cov", gyr_cov_, 0.1);
+    nh.param<double>("noise_model/acc_cov", acc_cov_, 0.1);
+    nh.param<double>("noise_model/b_gyr_cov", b_gyr_cov_, 0.0001);
+    nh.param<double>("noise_model/b_acc_cov", b_acc_cov_, 0.0001);
+    nh.param<bool>("publish/pub_voxel_map", publish_voxel_map_, false);
+    nh.param<int>("publish/publish_max_voxel_layer", publish_max_voxel_layer_, 0);
+    nh.param<bool>("publish/map_en", map_publish_en_, true);
+    nh.param<bool>("pcd_save/pcd_save_en", pcd_save_en_, false);
+    nh.param<int>("pcd_save/interval", pcd_save_interval_, -1);
+    if (!LoadDiagnosticConfig(nh)) return false;
+
+    // 实验可显式隔离输出，避免覆盖编译时目录中的已有地图和轨迹。
+    nh.param<std::string>("output/root_dir", root_dir_, root_dir_);
+    if (root_dir_.empty())
+    {
+        ROS_FATAL("output/root_dir must not be empty");
+        return false;
+    }
+    if (root_dir_.back() != '/') root_dir_ += '/';
+
+    if (!LoadPreprocessConfig(nh)) return false;
+
+    // 所有输入通过校验后，同步公共参数到地图管理器。
+    layer_size_.clear();
+    layer_size_.reserve(layer_point_size_.size());
+    for (const double point_size : layer_point_size_)
+    {
+        layer_size_.push_back(static_cast<int>(point_size));
+    }
+    map_manager_config_->voxel_size          = voxel_size_;
+    map_manager_config_->max_layer           = max_layer_;
+    map_manager_config_->layer_point_size    = layer_size_;
+    map_manager_config_->max_points_size     = max_points_size_;
+    map_manager_config_->max_cov_points_size = max_cov_points_size_;
+    map_manager_config_->plane_threshold     = plannar_threshold_;
+    map_manager_config_->sigma_num           = sigma_num_;
+    return true;
+}
+
+/** @brief 读取地图类型及几何、容量和搜索参数，检查后端约束。 */
+bool Config::LoadMapConfig(ros::NodeHandle& nh)
+{
     nh.param<float>("mapping/det_range", det_range_, 300.0f);
     nh.param<int>("mapping/max_iteration", num_max_iterations_, 4);
     nh.param<int>("mapping/max_points_size", max_points_size_, 100);
@@ -59,6 +130,7 @@ bool Config::Load(ros::NodeHandle& nh)
     nh.param<int>("mapping/update_size_threshold", map_manager_config_->plus_update_size_threshold, 5);
     nh.param<double>("mapping/sigma_num", sigma_num_, 3.0);
 
+    // 不能同时使用后端原生的淘汰机制和不受支持的公共窗口。
     std::string map_type_name;
     nh.param<std::string>("mapping/map_type", map_type_name, "voxelmap");
     try
@@ -90,6 +162,8 @@ bool Config::Load(ros::NodeHandle& nh)
         ROS_FATAL("mapping/local_window_en is not supported by ig_lio_plane; it uses native LRU eviction");
         return false;
     }
+
+    // 点图查询使用米制半径，体素分辨率和地图维护降采样各自配置。
     nh.param<int>("mapping/nearest_point_count", map_manager_config_->nearest_point_count, NUM_MATCH_POINTS);
     nh.param<double>("mapping/nearest_max_range", map_manager_config_->nearest_max_range, 5.0);
     if ((map_manager_config_->type == MapType::IKDTree || map_manager_config_->type == MapType::IVox ||
@@ -172,22 +246,27 @@ bool Config::Load(ros::NodeHandle& nh)
     nh.param<double>("mapping/bievr_normal_tolerance_deg", map_manager_config_->bievrNormalToleranceDeg_, 3.0);
     nh.param<double>("mapping/bievr_height_sigma_m", map_manager_config_->bievrHeightSigmaM_, 0.1);
     nh.param<double>("mapping/bievr_huber_delta_m", map_manager_config_->bievrHuberDeltaM_, 0.1);
+    return true;
+}
 
-    // 权重组件独立于地图；不支持的组合必须在初始化前拒绝，不能静默忽略。
-    std::string observationModel;
+/** @brief 在启动时确定观测和权重组合，避免每轮线性化重复解析名称。 */
+bool Config::LoadObservationConfig(ros::NodeHandle& nh)
+{
+    std::string observationModel, weightModel;
     nh.param<std::string>("observation/model", observationModel, "backend_default");
-    nh.param<std::string>("observation/weight_model", observationWeightModel_, "backend_default");
+    nh.param<std::string>("observation/weight_model", weightModel, "backend_default");
     nh.param<double>("observation/gm_scale_m", gmScaleM_, 0.1);
     nh.param<double>("observation/genz_scale_m", genzScaleM_, 0.1);
     nh.param<double>("observation/genz_sigma_m", genzSigmaM_, 0.1);
     nh.param<int>("observation/ig_gicp_preheat_frames", igGicpPreheatFrames_, 20);
-    isIgGicpIrls_ = observationModel == "ig_lio_gicp_irls";
+
     try
     {
         const auto* backend = MapTypeName(map_manager_config_->type);
-        observation::ValidateObservationModelConfig(observationModel, backend, observationWeightModel_, genzScaleM_,
-                                                    genzSigmaM_);
-        if (observationWeightModel_ == "idw")
+        observation::ValidateObservationModelConfig(observationModel, backend, weightModel, genzScaleM_, genzSigmaM_);
+
+        // 只在 IDW 生效时读取专属参数，避免残留参数影响其他配置。
+        if (weightModel == "idw")
         {
             // 用 XML-RPC 原始类型拒绝小数转整数和类型错误后的默认值回退。
             idwBins_            = observation::g_defaultIdwBins;
@@ -199,7 +278,11 @@ bool Config::Load(ros::NodeHandle& nh)
                 !detail::ParseIdwMaxElevationDeg(value, idwMaxElevationDeg_))
                 throw std::invalid_argument("observation/idw_max_elevation_deg must be numeric");
         }
-        observation::ValidateWeightConfig(observationWeightModel_, backend, gmScaleM_, idwBins_, idwMaxElevationDeg_);
+        observationWeightModel_ =
+            observation::ValidateWeightConfig(weightModel, backend, gmScaleM_, idwBins_, idwMaxElevationDeg_);
+
+        isIgGicpIrls_ = observationModel == "ig_lio_gicp_irls";
+        isGenzHybrid_ = observationModel == "genz_hybrid";
         if (isIgGicpIrls_)
             observation::ValidateIgGicpConfig(igGicpPreheatFrames_, num_max_iterations_, filter_size_surf_min_,
                                               map_manager_config_->igResolution_);
@@ -208,20 +291,12 @@ bool Config::Load(ros::NodeHandle& nh)
         ROS_FATAL("Invalid observation configuration: %s", error.what());
         return false;
     }
-    isGenzHybrid_ = observationModel == "genz_hybrid";
+    return true;
+}
 
-    // ------------------------------ Noise and output --------------------------
-    nh.param<double>("noise_model/ranging_cov", ranging_cov_, 0.02);
-    nh.param<double>("noise_model/angle_cov", angle_cov_, 0.05);
-    nh.param<double>("noise_model/gyr_cov", gyr_cov_, 0.1);
-    nh.param<double>("noise_model/acc_cov", acc_cov_, 0.1);
-    nh.param<double>("noise_model/b_gyr_cov", b_gyr_cov_, 0.0001);
-    nh.param<double>("noise_model/b_acc_cov", b_acc_cov_, 0.0001);
-    nh.param<bool>("publish/pub_voxel_map", publish_voxel_map_, false);
-    nh.param<int>("publish/publish_max_voxel_layer", publish_max_voxel_layer_, 0);
-    nh.param<bool>("publish/map_en", map_publish_en_, true);
-    nh.param<bool>("pcd_save/pcd_save_en", pcd_save_en_, false);
-    nh.param<int>("pcd_save/interval", pcd_save_interval_, -1);
+/** @brief 按开关校验诊断的后端、帧尾时间窗和记录上限。 */
+bool Config::LoadDiagnosticConfig(ros::NodeHandle& nh)
+{
     nh.param<bool>("logging/timing_en", timing_log_en_, false);
     nh.param<std::string>("logging/timing_path", timing_log_path_, std::string());
     nh.param<bool>("logging/ig_gicp_pairs_en", isIgGicpPairLogEnabled_, false);
@@ -233,25 +308,16 @@ bool Config::Load(ros::NodeHandle& nh)
             return false;
         }
         if (!nh.getParam("logging/ig_gicp_pairs_start_sec", igGicpPairStartSec_) ||
-            !nh.getParam("logging/ig_gicp_pairs_end_sec", igGicpPairEndSec_) || !std::isfinite(igGicpPairStartSec_) ||
-            !std::isfinite(igGicpPairEndSec_) || igGicpPairStartSec_ < 0.0 || igGicpPairEndSec_ <= igGicpPairStartSec_)
+            !nh.getParam("logging/ig_gicp_pairs_end_sec", igGicpPairEndSec_) ||
+            !IsValidLogWindow(igGicpPairStartSec_, igGicpPairEndSec_))
         {
             ROS_FATAL("GICP pair logging requires finite 0 <= ig_gicp_pairs_start_sec < ig_gicp_pairs_end_sec");
             return false;
         }
 
-        maxIgGicpPairs_ = 20000;
-        XmlRpc::XmlRpcValue maxPairs;
-        if (nh.getParam("logging/ig_gicp_pairs_max_pairs", maxPairs))
-        {
-            if (maxPairs.getType() != XmlRpc::XmlRpcValue::TypeInt || static_cast<int>(maxPairs) <= 0)
-            {
-                ROS_FATAL("logging/ig_gicp_pairs_max_pairs must be a positive integer");
-                return false;
-            }
-            maxIgGicpPairs_ = static_cast<int>(maxPairs);
-        }
+        if (!ReadLogLimit(nh, "logging/ig_gicp_pairs_max_pairs", maxIgGicpPairs_)) return false;
     }
+
     nh.param<bool>("logging/i_octree_queries_en", isIOctreeQueryLogEnabled_, false);
     if (isIOctreeQueryLogEnabled_)
     {
@@ -262,36 +328,21 @@ bool Config::Load(ros::NodeHandle& nh)
         }
         if (!nh.getParam("logging/i_octree_queries_start_sec", iOctreeQueryStartSec_) ||
             !nh.getParam("logging/i_octree_queries_end_sec", iOctreeQueryEndSec_) ||
-            !std::isfinite(iOctreeQueryStartSec_) || !std::isfinite(iOctreeQueryEndSec_) ||
-            iOctreeQueryStartSec_ < 0.0 || iOctreeQueryEndSec_ <= iOctreeQueryStartSec_)
+            !IsValidLogWindow(iOctreeQueryStartSec_, iOctreeQueryEndSec_))
         {
             ROS_FATAL(
                 "i-Octree query logging requires finite 0 <= i_octree_queries_start_sec < i_octree_queries_end_sec");
             return false;
         }
 
-        maxIOctreeQueries_ = 20000;
-        XmlRpc::XmlRpcValue maxQueries;
-        if (nh.getParam("logging/i_octree_queries_max_queries", maxQueries))
-        {
-            if (maxQueries.getType() != XmlRpc::XmlRpcValue::TypeInt || static_cast<int>(maxQueries) <= 0)
-            {
-                ROS_FATAL("logging/i_octree_queries_max_queries must be a positive integer");
-                return false;
-            }
-            maxIOctreeQueries_ = static_cast<int>(maxQueries);
-        }
+        if (!ReadLogLimit(nh, "logging/i_octree_queries_max_queries", maxIOctreeQueries_)) return false;
     }
-    // 实验可显式隔离输出，避免覆盖编译时目录中的已有地图和轨迹。
-    nh.param<std::string>("output/root_dir", root_dir_, root_dir_);
-    if (root_dir_.empty())
-    {
-        ROS_FATAL("output/root_dir must not be empty");
-        return false;
-    }
-    if (root_dir_.back() != '/') root_dir_ += '/';
+    return true;
+}
 
-    // ------------------------------ Preprocessing -----------------------------
+/** @brief 读取传感器过滤范围，检查 SOLID 逐点时标的解释方式。 */
+bool Config::LoadPreprocessConfig(ros::NodeHandle& nh)
+{
     nh.param<double>("preprocess/blind", preprocess_->blind, 0.01);
     nh.param<double>("preprocess/maximum_range", preprocess_->maximum_range, 70.0);
     nh.param<double>("preprocess/vertical_angle_min", preprocess_->vertical_angle_min, -45.0);
@@ -311,21 +362,6 @@ bool Config::Load(ros::NodeHandle& nh)
     }
     nh.param<int>("preprocess/point_filter_num", preprocess_->point_filter_num, 1);
     nh.param<bool>("preprocess/feature_extract_enable", preprocess_->feature_enabled, false);
-
-    // Derived values are kept with the backend configuration.
-    layer_size_.clear();
-    layer_size_.reserve(layer_point_size_.size());
-    for (const double point_size : layer_point_size_)
-    {
-        layer_size_.push_back(static_cast<int>(point_size));
-    }
-    map_manager_config_->voxel_size          = voxel_size_;
-    map_manager_config_->max_layer           = max_layer_;
-    map_manager_config_->layer_point_size    = layer_size_;
-    map_manager_config_->max_points_size     = max_points_size_;
-    map_manager_config_->max_cov_points_size = max_cov_points_size_;
-    map_manager_config_->plane_threshold     = plannar_threshold_;
-    map_manager_config_->sigma_num           = sigma_num_;
     return true;
 }
 

@@ -1,6 +1,6 @@
 /**
  * @file weight_model_tests.cpp
- * @brief Geman-McClure 归一化权重的范围、极值和参数验证。
+ * @brief 点面权重的配置解析、GM 数值边界与观测回滚测试。
  */
 #include <gtest/gtest.h>
 
@@ -153,11 +153,12 @@ TEST(ObservationUpdateGuard, ValidatesZeroTwentyTwoTwentyThreeAndTwentyFourRows)
 TEST(ObservationWeightConfig, AcceptsOnlyDeclaredBackendCombinations)
 {
     using pv_lio_plus::observation::ValidateWeightConfig;
+    using pv_lio_plus::observation::WeightModel;
     for (const auto* backend : {"ikdtree", "ivox", "i_octree", "ig_lio_plane"})
-        EXPECT_NO_THROW(ValidateWeightConfig("geman_mcclure", backend, 0.1));
+        EXPECT_EQ(ValidateWeightConfig("geman_mcclure", backend, 0.1), WeightModel::GemanMcClure);
     for (const auto* backend : {"voxelmap", "voxelmap_plus", "c3p_voxelmap", "octvox", "r_voxelmap", "hvox", "bievr"})
         EXPECT_THROW(ValidateWeightConfig("geman_mcclure", backend, 0.1), std::invalid_argument);
-    EXPECT_NO_THROW(ValidateWeightConfig("backend_default", "bievr", 0.1));
+    EXPECT_EQ(ValidateWeightConfig("backend_default", "bievr", 0.1), WeightModel::BackendDefault);
     EXPECT_THROW(ValidateWeightConfig("typo", "ivox", 0.1), std::invalid_argument);
     for (const double scale :
          {0.0, -0.1, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()})
@@ -230,7 +231,7 @@ TEST(ObservationWeightConfig, RestrictsIdwBackendAndObservationCombination)
     using pv_lio_plus::observation::ValidateWeightConfig;
     for (const auto* backend : {"ikdtree", "ivox", "i_octree", "ig_lio_plane"})
     {
-        EXPECT_NO_THROW(ValidateWeightConfig("idw", backend, 0.1));
+        EXPECT_EQ(ValidateWeightConfig("idw", backend, 0.1), pv_lio_plus::observation::WeightModel::Idw);
         EXPECT_NO_THROW(ValidateObservationModelConfig("backend_default", backend, "idw", 0.1, 0.1));
     }
     for (const auto* backend : {"voxelmap", "voxelmap_plus", "c3p_voxelmap", "octvox", "r_voxelmap", "hvox", "bievr"})

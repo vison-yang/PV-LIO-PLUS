@@ -1,11 +1,11 @@
-/** @file update_guard.h @brief 新观测路径失效后的单帧状态和协方差回滚。 */
+/** @file update_guard.h @brief 校验标量观测行并在受保护帧失效时恢复预测。 */
 #pragma once
 
 #include <utility>
 
 namespace pv_lio_plus::observation
 {
-/** @brief 拒绝未支持的少行分支、维度错配及非正信息，检查对象即生产观测行。 */
+/** @brief 按调用方门槛校验行数、雅可比尺寸和信息项数，要求各项有限且信息为正。 */
 template <typename Measurement>
 bool ValidScalarRows(const Measurement &data, int minRows)
 {
@@ -14,7 +14,7 @@ bool ValidScalarRows(const Measurement &data, int minRows)
            data.R.allFinite() && (data.R.array() > 0.0).all();
 }
 
-/** @brief 任意一次线性化拒绝后恢复预测；回调只能置拒绝标志，不能在同帧清除。 */
+/** @brief 帧首保存预测并复位拒绝标志，帧内拒绝或异常时恢复状态和协方差。 */
 template <typename Filter, typename Update>
 bool RunGuardedUpdate(Filter &filter, bool &isRejected, Update &&update)
 {

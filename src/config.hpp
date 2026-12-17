@@ -1,6 +1,6 @@
 /**
  * @file config.hpp
- * @brief Runtime configuration and ROS parameter loading for PV-LIO-PLUS.
+ * @brief 建图节点的传感器、地图、观测和输出配置。
  */
 
 #pragma once
@@ -18,33 +18,20 @@ class Preprocess;
 
 namespace pv_lio_plus
 {
-class MapManagerConfig;
+struct MapManagerConfig;
 
-/**
- * @brief Owns all user-configurable mapping, sensor, noise, and output values.
- *
- * Config is deliberately independent from Mapping's runtime buffers and EKF
- * state.  This keeps parameter loading in one place and makes the estimator
- * state easier to inspect.
- */
+/** @brief 持有节点启动配置，地图和滤波的运行状态由 Mapping 管理。 */
 class Config
 {
    public:
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-    /** @brief Constructs configuration with project defaults. */
     Config();
-
-    /** @brief Releases backend and preprocessing configuration. */
     ~Config();
 
     bool Load(ros::NodeHandle& nh);
-
-    /** @brief Returns the configured map-manager settings. */
     MapManagerConfig& map_manager_config();
     const MapManagerConfig& map_manager_config() const;
-
-    /** @brief Returns the configured LiDAR preprocessing object. */
     Preprocess& preprocess();
     const Preprocess& preprocess() const;
 
@@ -92,15 +79,18 @@ class Config
     std::vector<double> layer_point_size_;
     std::vector<int> layer_size_;
 
-    std::string observationWeightModel_ = "backend_default";  ///< 第二类权重组件；默认保留后端行为。
-    double gmScaleM_                    = 0.1;    ///< 固定 GM 尺度，米；不隐式启用自适应匹配门限。
-    int idwBins_                         = observation::g_defaultIdwBins;             ///< 整周箱数。
-    double idwMaxElevationDeg_           = observation::g_defaultIdwMaxElevationDeg;  ///< 仰角上限，度。
-    bool isGenzHybrid_                  = false;  ///< 显式选择 GenZ 混合观测。
-    double genzScaleM_                  = 0.1;    ///< 固定鲁棒尺度，单位米。
-    double genzSigmaM_                  = 0.1;    ///< 测量标准差，单位米。
-    bool isIgGicpIrls_                  = false;  ///< 只在显式选择时启用 iG-LIO GICP。
-    int igGicpPreheatFrames_             = 20;     ///< 地图初始化后使用点面的更新帧数。
+    // ------------------------- 观测模型与可选点面权重 -------------------------
+    observation::WeightModel observationWeightModel_ = observation::WeightModel::BackendDefault;
+
+    double gmScaleM_           = 0.1;                                       ///< 鲁棒尺度，单位米。
+    int idwBins_               = observation::g_defaultIdwBins;             ///< 整周方位箱数。
+    double idwMaxElevationDeg_ = observation::g_defaultIdwMaxElevationDeg;  ///< 投票仰角上限，单位度。
+
+    bool isGenzHybrid_       = false;  ///< GenZ 混合观测自行计算信息。
+    double genzScaleM_       = 0.1;    ///< 固定鲁棒尺度，单位米。
+    double genzSigmaM_       = 0.1;    ///< 测量标准差，单位米。
+    bool isIgGicpIrls_       = false;  ///< 配置启用后仍须等待地图预热。
+    int igGicpPreheatFrames_ = 20;     ///< 建图后参与预热的点面帧数。
 
     // --------------------------------- Noise ----------------------------------
     double ranging_cov_ = 0.0;
@@ -111,6 +101,11 @@ class Config
     double b_acc_cov_   = 0.0001;
 
    private:
+    bool LoadMapConfig(ros::NodeHandle& nh);
+    bool LoadObservationConfig(ros::NodeHandle& nh);
+    bool LoadDiagnosticConfig(ros::NodeHandle& nh);
+    bool LoadPreprocessConfig(ros::NodeHandle& nh);
+
     std::unique_ptr<MapManagerConfig> map_manager_config_;
     std::shared_ptr<Preprocess> preprocess_;
 };

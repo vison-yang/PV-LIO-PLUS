@@ -58,11 +58,16 @@ class Mapping
    private:
     // ------------------------------ Configuration -----------------------------
     Config config_;
+    bool Initialize(ros::NodeHandle& nh);
+    bool PrepareScan(const MeasureGroup& measures);
 
     // ----------------------------- Observation -------------------------------
     bool UsesObservationGuard() const;
     static void ObservationModelTrampoline(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
-    void ObservationModel(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
+    void ObservationModel(state_ikfom& state, esekfom::dyn_share_datastruct<double>& data);
+    void BuildObservationRows(state_ikfom& state, esekfom::dyn_share_datastruct<double>& data);
+    void ApplyObservationWeights(esekfom::dyn_share_datastruct<double>& data);
+    bool UpdateFilter();
     bool PreparePointPlaneRows(std::size_t cntMatches, esekfom::dyn_share_datastruct<double>& data);
     void ObservationModelVoxelMap(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
     void ObservationModelVoxelMapPlus(state_ikfom& state, esekfom::dyn_share_datastruct<double>& ekfom_data);
@@ -110,6 +115,14 @@ class Mapping
         std::uint64_t revision_;  ///< 读取时的地图修订号。
     };
 
+    /** @brief 本帧迭代中的 IDW 加权诊断。 */
+    struct IdwFrameDiagnostics
+    {
+        observation::IdwStats lastStats_;  ///< 末轮权重和水平信息谱，行生成或加权失败时清零。
+        std::size_t cntCallbacks_ = 0;     ///< 实际尝试加权的次数，包含失败调用。
+        double elapsedMs_         = 0.0;   ///< 累计加权毫秒数，已计入滤波耗时。
+    };
+
     MapStatistics ReadMapStatistics() const;
     void PrepareFrameDiagnostics(double lidarEndTime);
     void OpenTimingLog();
@@ -126,7 +139,6 @@ class Mapping
 
     // ---------------------------- Sensor lifecycle ----------------------------
     bool first_scan_         = true;
-    bool ekf_initialized_    = false;
     double first_lidar_time_ = 0.0;
 
     // ---------------------------- Current-frame data --------------------------
@@ -168,9 +180,7 @@ class Mapping
     double avg_total_time_        = 0.0;
     std::ofstream timing_output_;
     std::string timing_output_path_;
-    observation::IdwStats idwStats_;  ///< 仅保留末次线性化的权重和水平信息谱。
-    std::size_t cntIdwCallbacks_ = 0;
-    double idwTimeMs_            = 0.0;  ///< 本帧多次加权的累计耗时，已计入滤波耗时。
+    IdwFrameDiagnostics idwDiagnostics_;
     std::ofstream igGicpPairOutput_;
     std::size_t cntIgGicpPairsWritten_ = 0;
     double igGicpPairStampSec_         = 0.0;

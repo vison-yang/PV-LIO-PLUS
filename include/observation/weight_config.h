@@ -8,6 +8,14 @@
 
 namespace pv_lio_plus::observation
 {
+/** @brief 配置加载后使用的点面权重选项，默认保留后端生成的信息。 */
+enum class WeightModel
+{
+    BackendDefault,
+    GemanMcClure,
+    Idw
+};
+
 inline constexpr int g_defaultIdwBins               = 120;   ///< 整周默认分箱数。
 inline constexpr double g_defaultIdwMaxElevationDeg = 30.0;  ///< 默认仰角绝对值上限，单位度。
 
@@ -18,23 +26,30 @@ inline bool IsValidIdwConfig(int bins, double maxElevationDeg)
            maxElevationDeg < 90.0;
 }
 
-/** @brief 只验证已开启组件的参数；禁止把未支持组合静默当作后端默认值。 */
-inline void ValidateWeightConfig(const std::string &model, const std::string &backend, double scaleM,
-                                 int idwBins               = g_defaultIdwBins,
-                                 double idwMaxElevationDeg = g_defaultIdwMaxElevationDeg)
+/** @brief 启动时校验名称、后端和所选权重的参数，迭代阶段直接使用枚举。 */
+inline WeightModel ValidateWeightConfig(const std::string &model, const std::string &backend, double scaleM,
+                                        int idwBins               = g_defaultIdwBins,
+                                        double idwMaxElevationDeg = g_defaultIdwMaxElevationDeg)
 {
-    if (model == "backend_default") return;
-    if (model != "geman_mcclure" && model != "idw")
-        throw std::invalid_argument("unknown observation/weight_model: " + model);
+    if (model == "backend_default") return WeightModel::BackendDefault;
+    const bool isIdw = model == "idw";
+    if (!isIdw && model != "geman_mcclure") throw std::invalid_argument("unknown observation/weight_model: " + model);
+
+    // 只有共用标量点面行的四个后端允许独立加权。
     if (backend != "ikdtree" && backend != "ivox" && backend != "i_octree" && backend != "ig_lio_plane")
-        throw std::invalid_argument(model == "idw" ? "IDW requires ikdtree/ivox/i_octree/ig_lio_plane"
-                                                   : "GM requires ikdtree/ivox/i_octree/ig_lio_plane");
-    if (model == "geman_mcclure" && (!std::isfinite(scaleM) || scaleM <= 0.0))
+        throw std::invalid_argument(isIdw ? "IDW requires ikdtree/ivox/i_octree/ig_lio_plane"
+                                          : "GM requires ikdtree/ivox/i_octree/ig_lio_plane");
+    if (isIdw)
+    {
+        if (!IsValidIdwConfig(idwBins, idwMaxElevationDeg))
+            throw std::invalid_argument(
+                "observation/idw_bins must be even in [4, 360] and "
+                "observation/idw_max_elevation_deg must be finite in (0, 90)");
+        return WeightModel::Idw;
+    }
+    if (!std::isfinite(scaleM) || scaleM <= 0.0)
         throw std::invalid_argument("observation/gm_scale_m must be positive and finite");
-    if (model == "idw" && !IsValidIdwConfig(idwBins, idwMaxElevationDeg))
-        throw std::invalid_argument(
-            "observation/idw_bins must be even in [4, 360] and "
-            "observation/idw_max_elevation_deg must be finite in (0, 90)");
+    return WeightModel::GemanMcClure;
 }
 
 /** @brief 检查观测与地图兼容性，自带信息模型的观测禁止叠加 GM 或 IDW。 */
