@@ -111,6 +111,7 @@ add_executable(pv_lio_plus_node
   src/imu_processing.cpp
   src/publish_subscribe.cpp
   src/observation/genz.cpp
+  src/observation/idw.cpp
   src/observation/ig_lio_gicp.cpp
   ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
 add_dependencies(pv_lio_plus_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
@@ -144,8 +145,9 @@ if(CATKIN_ENABLE_TESTING)
   catkin_add_gtest(pv_lio_plus_bievr_map_tests tests/bievr_map_tests.cpp
     include/map_manager/native/bievr/voxel_map.cpp)
   catkin_add_gtest(pv_lio_plus_bievr_observation_tests tests/bievr_observation_tests.cpp src/observation/measurement.cpp)
-  catkin_add_gtest(pv_lio_plus_weight_model_tests tests/weight_model_tests.cpp tests/genz_observation_tests.cpp
-    src/observation/measurement.cpp src/observation/genz.cpp)
+  catkin_add_gtest(pv_lio_plus_weight_model_tests
+    tests/weight_model_tests.cpp tests/genz_observation_tests.cpp tests/idw_observation_tests.cpp
+    src/observation/measurement.cpp src/observation/genz.cpp src/observation/idw.cpp)
   foreach(bievr_test pv_lio_plus_bievr_map_tests pv_lio_plus_bievr_observation_tests pv_lio_plus_weight_model_tests)
     if(TARGET ${bievr_test})
       target_include_directories(${bievr_test} BEFORE PRIVATE ${PV_LIO_PLUS_EIGEN_INCLUDE_DIRS})

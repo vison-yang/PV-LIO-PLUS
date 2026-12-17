@@ -7,7 +7,9 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <vector>
 
+#include "idw_config_parser.hpp"
 #include "observation/measurement.h"
 #include "observation/update_guard.h"
 #include "observation/weight_config.h"
@@ -160,6 +162,82 @@ TEST(ObservationWeightConfig, AcceptsOnlyDeclaredBackendCombinations)
     for (const double scale :
          {0.0, -0.1, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()})
         EXPECT_THROW(ValidateWeightConfig("geman_mcclure", "ivox", scale), std::invalid_argument);
+}
+
+/** @brief 原始参数类型在转换前检查，失败时不改写已有值。 */
+TEST(IdwConfigParser, RejectsTruncationAndNonNumericTypes)
+{
+    using pv_lio_plus::detail::ParseIdwBins;
+    using pv_lio_plus::detail::ParseIdwMaxElevationDeg;
+    using XmlRpc::XmlRpcValue;
+
+    int bins               = 17;
+    double maxElevationDeg = 15.5;
+    const XmlRpcValue intValue(120);
+    const XmlRpcValue doubleValue(30.5);
+    EXPECT_TRUE(ParseIdwBins(intValue, bins));
+    EXPECT_EQ(bins, 120);
+    EXPECT_TRUE(ParseIdwMaxElevationDeg(intValue, maxElevationDeg));
+    EXPECT_DOUBLE_EQ(maxElevationDeg, 120.0);
+    EXPECT_TRUE(ParseIdwMaxElevationDeg(doubleValue, maxElevationDeg));
+    EXPECT_DOUBLE_EQ(maxElevationDeg, 30.5);
+
+    XmlRpcValue array;
+    array.setSize(1);
+    array[0]                                  = 120;
+    const std::vector<XmlRpcValue> nonNumeric = {XmlRpcValue(), XmlRpcValue(true), XmlRpcValue("120"), array};
+    for (const auto& value : nonNumeric)
+    {
+        EXPECT_FALSE(ParseIdwBins(value, bins));
+        EXPECT_FALSE(ParseIdwMaxElevationDeg(value, maxElevationDeg));
+        EXPECT_EQ(bins, 120);
+        EXPECT_DOUBLE_EQ(maxElevationDeg, 30.5);
+    }
+    for (const double value : {120.0, 120.5})
+    {
+        EXPECT_FALSE(ParseIdwBins(XmlRpcValue(value), bins));
+        EXPECT_EQ(bins, 120);
+    }
+}
+
+/** @brief IDW 分箱及角度遵循上下界，仅启用的权重组件校验自身参数。 */
+TEST(ObservationWeightConfig, ValidatesIdwBoundsAndIgnoresInactiveParameters)
+{
+    using pv_lio_plus::observation::ValidateWeightConfig;
+    EXPECT_EQ(pv_lio_plus::observation::g_defaultIdwBins, 120);
+    EXPECT_DOUBLE_EQ(pv_lio_plus::observation::g_defaultIdwMaxElevationDeg, 30.0);
+    const double infinity = std::numeric_limits<double>::infinity();
+    const double nan      = std::numeric_limits<double>::quiet_NaN();
+    for (const int bins : {4, 6, 120, 358, 360}) EXPECT_NO_THROW(ValidateWeightConfig("idw", "ivox", 0.0, bins, 30.0));
+    for (const int bins :
+         {std::numeric_limits<int>::min(), -2, 0, 2, 3, 5, 359, 361, 362, std::numeric_limits<int>::max()})
+        EXPECT_THROW(ValidateWeightConfig("idw", "ivox", 0.1, bins, 30.0), std::invalid_argument);
+    for (const double maxElevationDeg : {std::numeric_limits<double>::denorm_min(), 30.0, std::nextafter(90.0, 0.0)})
+        EXPECT_NO_THROW(ValidateWeightConfig("idw", "ivox", 0.0, 120, maxElevationDeg));
+    for (const double maxElevationDeg :
+         {-infinity, -1.0, -0.0, 0.0, 90.0, std::nextafter(90.0, infinity), infinity, nan})
+        EXPECT_THROW(ValidateWeightConfig("idw", "ivox", 0.1, 120, maxElevationDeg), std::invalid_argument);
+
+    EXPECT_NO_THROW(ValidateWeightConfig("backend_default", "bievr", nan, 3, nan));
+    EXPECT_NO_THROW(ValidateWeightConfig("geman_mcclure", "ivox", 0.1, 3, nan));
+    EXPECT_NO_THROW(ValidateWeightConfig("idw", "ivox", nan));
+}
+
+/** @brief IDW 只允许点面后端和默认观测，不可叠加已有复合观测。 */
+TEST(ObservationWeightConfig, RestrictsIdwBackendAndObservationCombination)
+{
+    using pv_lio_plus::observation::ValidateObservationModelConfig;
+    using pv_lio_plus::observation::ValidateWeightConfig;
+    for (const auto* backend : {"ikdtree", "ivox", "i_octree", "ig_lio_plane"})
+    {
+        EXPECT_NO_THROW(ValidateWeightConfig("idw", backend, 0.1));
+        EXPECT_NO_THROW(ValidateObservationModelConfig("backend_default", backend, "idw", 0.1, 0.1));
+    }
+    for (const auto* backend : {"voxelmap", "voxelmap_plus", "c3p_voxelmap", "octvox", "r_voxelmap", "hvox", "bievr"})
+        EXPECT_THROW(ValidateWeightConfig("idw", backend, 0.1), std::invalid_argument);
+    EXPECT_THROW(ValidateObservationModelConfig("genz_hybrid", "ikdtree", "idw", 0.1, 0.1), std::invalid_argument);
+    EXPECT_THROW(ValidateObservationModelConfig("ig_lio_gicp_irls", "ig_lio_plane", "idw", 0.1, 0.1),
+                 std::invalid_argument);
 }
 }  // namespace
 

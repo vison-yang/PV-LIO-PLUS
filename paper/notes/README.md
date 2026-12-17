@@ -37,9 +37,9 @@
 | DALIO / MultiMap | [笔记](DALIO.md) / [PDF](../DALIO.pdf) | 公开地图模块的分层锚点、区域近邻与容量淘汰。 |
 | Pelorus | [笔记](Pelorus.md) / [PDF](../Pelorus.pdf) | 分层固定容量分布、成熟度融合与淘汰。 |
 
-## 观测权重候选
+## 观测权重组件
 
-[IDW-LIO 笔记](IDW-LIO.md)与[论文](../IDW-LIO.pdf)说明方位投票、有效集归一化及弱方向无支撑时的边界。
+[IDW-LIO 笔记](IDW-LIO.md)与[论文](../IDW-LIO.pdf)说明方位投票、有效集归一化及弱方向无支撑时的边界。四个共享点面后端已接入可选 `idw` 源码。[构建和短窗验收](../../doc/workspace/evidence/IDW_ACCEPTANCE_20261217.json)
 
 ## 结构合格、但本地来源记录尚未确认作者实现的两项论文储备
 
@@ -61,6 +61,6 @@
 - 其余笔记按每条列出的 PDF 版本整理。论文数值是各自作者在其数据、传感器、参数和平台下的报告，不是本工作区统一复现实验。
 - 不同地图的 `h/H/R` 无须在主路线中相同；若做统一点面/权重消融，须另外声明采样、搜索门限、点集与地图预算。地图协方差和散点分布协方差不能互换，有限邻域 kNN 也不能称为全图精确查询。
 
-独立观测与权重组件见[第二类方案](../../doc/OBSERVATION_INTEGRATION_PLAN.md)：GM 首包已接入，GenZ 混合观测仍待实现；不单独增加或冒充地图结构。
+GM、IDW、GenZ 与 iG-LIO GICP 的兼容性和验收进度见[第二类方案](../../doc/OBSERVATION_INTEGRATION_PLAN.md)。这些选项共用已有地图。
 
 本轮当前节点 i-Octree adapter 专项 30 秒回归通过（287 帧）；BIEVR 与 iG-LIO 默认权重各通过 197.190 秒 IMU 支持窗回归（1959 帧），缺 IMU 支持的末尾两帧裁出。见[最新验收](../../doc/workspace/evidence/MAP_ACCEPTANCE_20261117.json)。这些记录不替代噪声标定、真值精度或受控性能验收。

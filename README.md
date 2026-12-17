@@ -119,13 +119,13 @@ source/build record is historical.
 | DALIO / MultiMap | `upstream/MultiMap` | Source reviewed | Compare the public module’s subdivision, anchor lookup and eviction with the paper. The full DALIO estimator requires an invitation. |
 | Pelorus | `upstream/Pelorus` | Source reviewed | Validate fixed-capacity multiresolution map fusion and eviction using the author’s CPU implementation. |
 
-IDW-LIO is a separate candidate for weighting point-to-plane observations. [Paper and source notes](paper/notes/IDW-LIO.md)
-
 FR-LIO/RC-Vox and SV-LIO also have paper evidence of map-structure contributions,
 but the local collection records do not establish official implementations.
 They remain paper reserves, pending source verification.
 
-Observation and weighting components have independent options and use the selected backend's original behavior by default. Fixed-scale Geman–McClure weighting is available for `ikdtree`, `ivox`, `i_octree`, and `ig_lio_plane`. The `genz_hybrid` option uses `ikdtree` neighborhoods to build point-to-plane and point-to-point rows for the shared IKFoM update. [Component plan and options](doc/OBSERVATION_INTEGRATION_PLAN.md) · [Latest validation](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
+Observation and weighting components default to the selected backend's original behavior. The default point-to-plane model on `ikdtree`, `ivox`, `i_octree` and `ig_lio_plane` supports either fixed-scale Geman–McClure or inverse density weighting (`idw`). IDW recomputes weights from the current world-frame normals and scales each row's inverse variance once. [IDW source notes](paper/notes/IDW-LIO.md) · [IDW build and short replays](doc/workspace/evidence/IDW_ACCEPTANCE_20261217.json)
+
+The `genz_hybrid` option uses `ikdtree` neighborhoods to build point-to-plane and point-to-point rows for the shared IKFoM update. Both GenZ and iG-LIO GICP require `weight_model=backend_default`. [Component plan and options](doc/OBSERVATION_INTEGRATION_PLAN.md)
 
 ### Comparison controls
 
@@ -271,6 +271,7 @@ local-window behavior through the existing `mapping` window parameters.
 ```bash
 roslaunch pv_lio_plus mapping_avia.launch backend:=ig_lio_plane rviz:=false
 roslaunch pv_lio_plus mapping_solid.launch backend:=ivox observation:=geman_mcclure rviz:=false
+roslaunch pv_lio_plus mapping_solid.launch backend:=ivox observation:=idw rviz:=false
 ```
 
 The batch runner follows the same sensor-then-backend order, recorded as

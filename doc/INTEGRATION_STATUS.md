@@ -1,6 +1,6 @@
 # Current Backend Contracts and Verification Status
 
-Updated: 2026-11-30. Earlier backend replay evidence remains dated in its own
+Updated: 2026-12-17. Earlier backend replay evidence remains dated in its own
 sections; the 2026-11-17 runs below on the SOLID point-time dataset (record 01) are separate from those records. This
 document records eleven `MapManager` backend paths, contract fixes, separate
 synthetic test suites, and complete-input replays. BIEVR and `ig_lio_plane`
@@ -16,6 +16,23 @@ passed a dynamic-link check; its three main-worktree CTest targets passed 3/3
 with 22 GTest cases (ASan was off in this main configuration). Paper eligibility and
 future adapter boundaries remain in the
 [map/residual review](../paper/notes/MAP_BACKEND_SCOPE_REVIEW.md).
+
+## 2026-12-17 IDW source integration
+
+The optional `idw` profile weights the default point-to-plane rows of `ikdtree`,
+`ivox`, `i_octree` and `ig_lio_plane`. It recomputes the direction histogram on
+each new match set and applies weights to the inverse variances. The existing
+guard requires at least 23 valid rows on every iteration. The default profile
+keeps the backend's own update path and CSV schema.
+
+The pre-refactor node and 14 C++ test targets built successfully. All 15 CTest
+targets passed, including 16 IDW cases. The node rejected 10 invalid startup
+configurations. Eleven short SOLID record 01 runs each drained 287 outputs
+with zero observation rejections. These include default and IDW pairs for
+all four compatible backends. Long-window inputs were checked offline.
+[Offline checks](workspace/evidence/IDW_REVIEW_20261217.json) · [Build and short replays](workspace/evidence/IDW_ACCEPTANCE_20261217.json)
+
+## 2026-11-16 historical build and tests
 
 2026-11-16 两类首包（历史记录）：节点及 11 个 C++ 测试目标共 12 个构建目标通过，节点 `ldd -r` 通过；CTest 12/12，89 个 GTest 与 9 项 Python 配置测试，0 失败/错误/禁用。130 个源码/配置/测试文件哈希一致，18 项新编译单元与 consumer 参数比较一致，ASan 关闭；**该轮当时未回放**，也没有 GUI/设备或精度/性能 A/B。详见[历史记录](workspace/evidence/TWO_TRACK_RESULTS.json)。
 

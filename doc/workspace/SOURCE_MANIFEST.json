@@ -76,6 +76,24 @@
     },
     "implementation_record": "doc/workspace/evidence/TWO_TRACK_RESULTS.json",
     "observation_components": {
+      "idw": {
+        "checked_on": "2026-12-17",
+        "status": "source_integrated",
+        "option": "observation/weight_model",
+        "default": "backend_default",
+        "profile": "config/observations/idw.yaml",
+        "compatible_backends": ["ikdtree", "ivox", "i_octree", "ig_lio_plane"],
+        "workspace_path": "upstream/IDW-LIO",
+        "commit": "d64eaa9ff8a753a38bad811a9e720428d0835e60",
+        "scope": "Local implementation of inverse direction density weighting on final point-to-plane rows at each linearization. No upstream estimator, subvoxel normal module or late-iteration freeze.",
+        "reviewed_source_sha256": {
+          "IDW-LIO-F/src/lio/idw_lio_f.cpp": "befbfac9739c091558d8e26206a47fde9e9bfcb1cc2600d276b24a45f09e1262",
+          "IDW-LIO-F/config/Subt-MRS-corridor2.yaml": "c068b41e27db94c484cdbb0a2691ff5a5cc6838142cc9b6e609273025096f55a"
+        },
+        "design_record": "doc/OBSERVATION_INTEGRATION_PLAN.md",
+        "offline_review": "doc/workspace/evidence/IDW_REVIEW_20261217.json",
+        "validation_record": "doc/workspace/evidence/IDW_ACCEPTANCE_20261217.json"
+      },
       "geman_mcclure": {
         "status": "source_integrated",
         "option": "observation/weight_model",
@@ -490,7 +508,7 @@
     "system_modified": false
   },
   "patches_note": "Patches are full worktree deltas against the pinned author commit, including relevant compatibility edits already present when this task began. They do not replace the source repositories. Apply only to the matching clean author baseline.",
-  "scope_reviewed_on": "2026-11-16",
-  "scope_note": "The two tracks cover eleven map selectors and opt-in observation components. Fixed-scale GM is available on four common point-plane backends. GenZ hybrid and iG-LIO GICP IRLS use the shared IKFoM. Hybrid awaits semantic inputs and LIO-GVM awaits author headers. Build, replay and historical upstream outcomes remain in their dated evidence records.",
+  "scope_reviewed_on": "2026-12-17",
+  "scope_note": "The two tracks cover eleven map selectors and opt-in observation components. The four shared point-plane backends support fixed-scale GM or IDW in source. GenZ hybrid and iG-LIO GICP IRLS use the shared IKFoM. MultiMap and Pelorus remain map candidates. Hybrid awaits semantic inputs and LIO-GVM awaits author headers. Build, replay and historical upstream outcomes remain in their dated evidence records.",
   "map_structure_eligibility_reviewed_on": "2026-11-15"
 }

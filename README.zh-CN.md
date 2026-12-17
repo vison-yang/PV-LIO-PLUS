@@ -26,7 +26,9 @@ PV-LIO-PLUS 是一个 ROS1 激光-惯性里程计（LIO）框架，集成多种�
 
 当前算法清单要求：**提出新的地图数据结构或实质改进地图数据结构，是该方法的创新点之一**。仅使用已有地图，或只改变残差、采样、查询策略及估计流程，不满足收录条件。[资格审查](paper/notes/MAP_BACKEND_SCOPE_REVIEW.md)记录逐项论文页码、结构证据和判定。实际移植须保留支撑资格的结构创新；删去这些特征后留下的通用容器，不能继续代表原地图。
 
-观测和权重组件有独立开关，默认使用原后端观测。四个共享点面后端可选固定尺度 GM。`ikdtree` 可选 GenZ 混合观测，`ig_lio_plane` 可选 `ig_lio_gicp_irls`。两者使用公共 IKFoM。测试数据与外参用法见工作区 `AGENTS.md`。 [观测与权重方案](doc/OBSERVATION_INTEGRATION_PLAN.md) · [GICP 验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
+默认沿用原后端的观测和权重。`ikdtree`、`ivox`、`i_octree`、`ig_lio_plane` 的默认点面观测可选固定尺度 GM 或方向逆密度权重 `idw`。IDW 根据当前匹配行的世界系法向计算方位分布，只缩放一次基础逆方差。[论文与源码笔记](paper/notes/IDW-LIO.md) · [IDW 构建与短窗验收](doc/workspace/evidence/IDW_ACCEPTANCE_20261217.json)
+
+`ikdtree` 可选 GenZ 混合观测，`ig_lio_plane` 可选 `ig_lio_gicp_irls`。这两种观测均要求 `weight_model=backend_default`，使用公共 IKFoM。测试数据与外参用法见工作区 `AGENTS.md`。 [观测与权重方案](doc/OBSERVATION_INTEGRATION_PLAN.md) · [GICP 验收](doc/workspace/evidence/IG_LIO_GICP_ACCEPTANCE_20261130.json)
 
 ### 已集成的局部地图后端
 
@@ -58,8 +60,6 @@ FAST-LIO2 和 Faster-LIO 分别通过 ikd-tree、iVox 及本框架的观测适�
 | LIO-GVM | `upstream/lio_gvm` | 作者发布源码不完整，构建阻塞 | 每体素维护质心/协方差的增量高斯地图；先补齐作者定制 Fast-VGICP、IKFoM 及地图源码，再适配地图与残差。 |
 | DALIO / MultiMap | `upstream/MultiMap` | 已核对地图库源码 | 对照论文验证分裂、锚点查询和淘汰。完整系统需向作者申请。 |
 | Pelorus | `upstream/Pelorus` | 已核对作者源码 | 以 CPU 实现核验分层容量、体素分布融合和淘汰。 |
-
-IDW-LIO 的方向逆密度权重列入第二类候选，可在已有点面匹配上单独评估。 [论文与源码笔记](paper/notes/IDW-LIO.md)
 
 FR-LIO/RC-Vox、SV-LIO 的论文具备地图结构创新依据，但本地收集记录尚未确认官方实现；两者保留为论文储备，待源码核验后再进入实现排期。
 
@@ -141,6 +141,7 @@ mapping:
 ```bash
 roslaunch pv_lio_plus mapping_avia.launch backend:=ig_lio_plane rviz:=false
 roslaunch pv_lio_plus mapping_solid.launch backend:=ivox observation:=geman_mcclure rviz:=false
+roslaunch pv_lio_plus mapping_solid.launch backend:=ivox observation:=idw rviz:=false
 ```
 
 批量 runner 与 launch 使用相同的“传感器 → 后端 → 可选观测”顺序，记录模式为 `sensor_then_backend`。后端始终加载，旧参数 `--backend-presets` 现在是兼容用的 no-op。后端、传感器和可选观测配置均归档副本及 SHA-256，生成的 launch 只读取归档副本。

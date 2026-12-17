@@ -20,6 +20,7 @@
 
 #include "config.hpp"
 #include "imu_processing.hpp"
+#include "observation/idw.h"
 #include "publish_subscribe.hpp"
 
 namespace pv_lio_plus
@@ -167,6 +168,9 @@ class Mapping
     double avg_total_time_        = 0.0;
     std::ofstream timing_output_;
     std::string timing_output_path_;
+    observation::IdwStats idwStats_;  ///< 仅保留末次线性化的权重和水平信息谱。
+    std::size_t cntIdwCallbacks_ = 0;
+    double idwTimeMs_            = 0.0;  ///< 本帧多次加权的累计耗时，已计入滤波耗时。
     std::ofstream igGicpPairOutput_;
     std::size_t cntIgGicpPairsWritten_ = 0;
     double igGicpPairStampSec_         = 0.0;

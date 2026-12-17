@@ -86,7 +86,7 @@ void Mapping::ObservationModelTrampoline(state_ikfom& state, esekfom::dyn_share_
 bool Mapping::UsesObservationGuard() const
 {
     return isIgGicpActive_ || config_.isGenzHybrid_ || config_.map_manager_config().type == MapType::BIEVR ||
-           config_.observationWeightModel_ == "geman_mcclure";
+           config_.observationWeightModel_ != "backend_default";
 }
 
 /** @brief 调度观测模型，拒绝的迭代使整帧回滚。 */
@@ -152,9 +152,22 @@ void Mapping::ObservationModel(state_ikfom& s, esekfom::dyn_share_datastruct<dou
             if (!std::isfinite(ekfom_data.R(i)) || ekfom_data.R(i) <= 0.0) ekfom_data.valid = false;
         }
     }
+    else if (config_.observationWeightModel_ == "idw")
+    {
+        // 每轮匹配集合可能变化，只用本轮最终行的世界系法向重算信息权重。
+        if (ekfom_data.valid)
+        {
+            const auto start = TimingClock::now();
+            ekfom_data.valid = observation::ApplyIdwWeights(ekfom_data.h_x, ekfom_data.R, config_.idwBins_,
+                                                            config_.idwMaxElevationDeg_, idwStats_);
+            idwTimeMs_ += ElapsedMilliseconds(start);
+            ++cntIdwCallbacks_;
+        }
+        if (!ekfom_data.valid) idwStats_ = {};
+    }
     if (usesGuard && !observation::ValidScalarRows(ekfom_data, state_ikfom::DOF))
     {
-        // 现有求解器的 m<DOF 分支未完成；新路径拒绝且由帧边界恢复预测 x/P。
+        // 受保护的观测行数至少为状态自由度，任一轮拒绝都在帧边界恢复预测 x/P。
         isObservationRejected_ = true;
         ekfom_data.valid       = false;
         ROS_WARN_THROTTLE(1.0, "Observation update rejected (invalid or fewer than %d rows); map update skipped",

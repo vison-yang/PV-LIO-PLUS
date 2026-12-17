@@ -1,0 +1,5 @@
+observation:
+  model: backend_default
+  weight_model: idw
+  idw_bins: 120
+  idw_max_elevation_deg: 30.0

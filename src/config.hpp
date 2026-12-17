@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "imu_processing.hpp"
+#include "observation/weight_config.h"
 
 class Preprocess;
 
@@ -93,6 +94,8 @@ class Config
 
     std::string observationWeightModel_ = "backend_default";  ///< 第二类权重组件；默认保留后端行为。
     double gmScaleM_                    = 0.1;    ///< 固定 GM 尺度，米；不隐式启用自适应匹配门限。
+    int idwBins_                         = observation::g_defaultIdwBins;             ///< 整周箱数。
+    double idwMaxElevationDeg_           = observation::g_defaultIdwMaxElevationDeg;  ///< 仰角上限，度。
     bool isGenzHybrid_                  = false;  ///< 显式选择 GenZ 混合观测。
     double genzScaleM_                  = 0.1;    ///< 固定鲁棒尺度，单位米。
     double genzSigmaM_                  = 0.1;    ///< 测量标准差，单位米。

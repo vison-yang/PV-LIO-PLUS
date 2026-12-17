@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-17",
+  "scope": "Pre-refactor build of the working tree on master. The changed source and configuration inputs match the earlier offline record.",
+  "base_commit": "658065e5343a84b3fbc1d1c383908766b9841b79",
+  "offline_record": "IDW_REVIEW_20261217.json",
+  "artifact_root": "~/output/agent/pv_lio_idw_20261217",
+  "build": {
+    "directory": "build_01",
+    "command": "cmake --build build --parallel 3 --target pv_lio_plus_node pv_lio_plus_weight_model_tests pv_lio_plus_observation_tests pv_lio_plus_ig_lio_gicp_tests pv_lio_plus_map_contract_tests pv_lio_plus_sensor_chain_tests pv_lio_plus_solid_time_tests pv_lio_plus_ig_lio_tests pv_lio_plus_i_octree_tests pv_lio_plus_bievr_observation_tests pv_lio_plus_bievr_map_tests pv_lio_plus_r_voxelmap_tests pv_lio_plus_hvox_map_tests pv_lio_plus_hvox_observation_tests pv_lio_plus_i_octree_numeric_oracle_tests",
+    "build_inputs_sha256": "3e49b932c71935295c8e633ec005b0726d22c7a38940d4a66856f8e178a61768",
+    "node_sha256": "de3e45e824d35d82c5353bf64bfc223371addb6006ab39578977ee9e40db4c21",
+    "node_ldd_r_unresolved": 0,
+    "exit_code": 0,
+    "asan": false,
+    "ctest_passed": 15,
+    "gtests_passed": 147,
+    "idw_gtests_passed": 16,
+    "python_config_tests_passed": 17,
+    "mapping_comparisons": 234,
+    "warnings": "Existing sign comparisons in R-VoxelMap and a dangling-else warning in the iG-LIO GICP tests."
+  },
+  "configuration_rejections": {
+    "directory": "startup_01",
+    "invalid_inputs_rejected": 10,
+    "summary_sha256": "cd572c0e6602718a1b356a422a31c9e6621da9f05701e2c9c3fdbbbbb2d29a64"
+  },
+  "short_replay": {
+    "directory": "replay_01",
+    "input": "SOLID record 01 raw, short window defined in IDW_REVIEW_20261217.json",
+    "requested_rate": 3,
+    "script": "~/src/scripts/agent/pv_lio_idw_20261217/replay.py",
+    "script_sha256": "a03be6d19a1852fe6293b26ac933df8c71da728d6e70db7db185e9f8565e575f",
+    "audit_summary": "audit_01/summary.json",
+    "audit_summary_sha256": "a1acd48775837ff8822a951e9a819d500aa0f2a0347b31ae5f261d471147eefa",
+    "matched_topic_counts_and_hashes": true,
+    "per_run": {
+      "lidar": 299,
+      "imu": 6056,
+      "pending_lidar": 0,
+      "odometry_timing_trajectory_rows": 287,
+      "final_odometry_ns": 12644323817987,
+      "finite_xyz_pcd_points": 3072986,
+      "observation_rejections": 0,
+      "node_exit": 0
+    },
+    "cases": [
+      {
+        "case": "i_octree/backend_default",
+        "effective_points_min_max": [
+          542,
+          1368
+        ],
+        "summary_sha256": "266454d39f8df2395ec83db5b887de5872d5424ae5c343a5942d0539353bec01"
+      },
+      {
+        "case": "i_octree/idw",
+        "effective_points_min_max": [
+          538,
+          1368
+        ],
+        "summary_sha256": "39ebc172febde3553e3cca6d3ea78698c7ceece25109fc7a41ff3092fac00310",
+        "idw_nonunit_frames": 287,
+        "max_csv_weight_sum_error": 0.0
+      },
+      {
+        "case": "ivox/backend_default",
+        "effective_points_min_max": [
+          514,
+          1320
+        ],
+        "summary_sha256": "1ae2a83ce7aa63b10cbc4f88f79f84bb245091cddeee6f99ff89111c6b1fdc44"
+      },
+      {
+        "case": "ivox/idw",
+        "effective_points_min_max": [
+          512,
+          1321
+        ],
+        "summary_sha256": "6a33d7db806d61ab029ec30d29e2d6670f9cce75c684a9c7cda5484455e83f03",
+        "idw_nonunit_frames": 287,
+        "max_csv_weight_sum_error": 0.0
+      },
+      {
+        "case": "ig_lio_plane/backend_default",
+        "effective_points_min_max": [
+          528,
+          1352
+        ],
+        "summary_sha256": "181618b7a8b807a665a0518b09e98208eb1205a435e2e8b1dedff14a37613b12"
+      },
+      {
+        "case": "ig_lio_plane/idw",
+        "effective_points_min_max": [
+          530,
+          1350
+        ],
+        "summary_sha256": "35f0d808b0232b145d99aef51b2d2c764049fe49264b191ba6fb7311fa8b823e",
+        "idw_nonunit_frames": 287,
+        "max_csv_weight_sum_error": 0.0
+      },
+      {
+        "case": "ikdtree/backend_default",
+        "effective_points_min_max": [
+          542,
+          1376
+        ],
+        "summary_sha256": "f4e3122c701aa3df2693972e7d97123dd4228bb41f500ebe1a5a376da0bcf1d1"
+      },
+      {
+        "case": "ikdtree/idw",
+        "effective_points_min_max": [
+          537,
+          1374
+        ],
+        "summary_sha256": "3fd1309c0191a6b32c4218e1d406a8bcb12672095caebfb7929b880579c35d2f",
+        "idw_nonunit_frames": 287,
+        "max_csv_weight_sum_error": 0.0
+      },
+      {
+        "case": "i_octree/geman_mcclure",
+        "effective_points_min_max": [
+          545,
+          1379
+        ],
+        "summary_sha256": "0b1a739458e7469a4493bd1125c5a6dd549fe4b6be0c586cbf953b704110bdbc"
+      },
+      {
+        "case": "ig_lio_plane/ig_lio_gicp_irls",
+        "effective_points_min_max": [
+          237,
+          1296
+        ],
+        "summary_sha256": "3391ba46674e377799f87ae1644fde523cc6c3acf3980a74754fceec7eddd47e"
+      },
+      {
+        "case": "ikdtree/genz_hybrid",
+        "effective_points_min_max": [
+          544,
+          1387
+        ],
+        "summary_sha256": "cf59a87787af5d084d57478594229e2ce651f2d524f9ee1330a0c2ab002e6e9a"
+      }
+    ]
+  },
+  "limits": "Windowed input and output verification. No long run, ground-truth accuracy, device or controlled performance claim."
+}

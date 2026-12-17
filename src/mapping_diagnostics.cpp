@@ -43,7 +43,7 @@
 
 /**
  * @file mapping_diagnostics.cpp
- * @brief 逐帧时序、GICP 对应和 i-Octree 查询的 CSV 诊断。
+ * @brief 逐帧时序、IDW 权重、GICP 对应和 i-Octree 查询的 CSV 诊断。
  */
 
 #include "mapping.hpp"
@@ -91,6 +91,12 @@ const char* IOctreeQueryStatusName(IOctreeQueryStatus status)
 /** @brief 在进入 IKFoM 迭代前按 LiDAR 帧尾秒数确定本帧是否采集。 */
 void Mapping::PrepareFrameDiagnostics(double lidarEndTime)
 {
+    if (config_.observationWeightModel_ == "idw")
+    {
+        idwStats_        = {};
+        cntIdwCallbacks_ = 0;
+        idwTimeMs_       = 0.0;
+    }
     if (iOctreeQueryOutput_.is_open())
     {
         shouldLogIOctreeQueries_ =
@@ -153,6 +159,11 @@ void Mapping::OpenTimingLog()
     timing_output_ << "frame,stamp_sec,elapsed_sec,converged,pos_x_m,pos_y_m,pos_z_m,quat_w,quat_x,quat_y,quat_z,"
                    << "search_ms,search_avg_ms,ikf_update_ms,ikf_update_avg_ms,map_update_ms,map_update_avg_ms,"
                    << "total_ms,total_avg_ms,effective_points,map_size_native,observation_rejected,map_revision";
+    if (config_.observationWeightModel_ == "idw")
+    {
+        timing_output_ << ",idw_callbacks,idw_ms,idw_voters,idw_weight_min,idw_weight_max,idw_weight_sum,"
+                       << "idw_xy_min_before,idw_xy_max_before,idw_xy_min_after,idw_xy_max_after";
+    }
     if (igGicpObservation_)
     {
         timing_output_ << ",gicp_active,observation_rows,gicp_callbacks,gicp_source_insufficient,gicp_source_invalid,"
@@ -190,6 +201,14 @@ void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
                    << avg_total_time_ << ',' << effective_feature_num_ << ',';
     const auto stats = ReadMapStatistics();
     timing_output_ << stats.size_ << ',' << static_cast<int>(isObservationRejected_) << ',' << stats.revision_;
+    if (config_.observationWeightModel_ == "idw")
+    {
+        // 加权前后共用同一批匹配行，信息谱只描述世界系水平平移子块。
+        timing_output_ << ',' << cntIdwCallbacks_ << ',' << idwTimeMs_ << ',' << idwStats_.cntVoters_ << ','
+                       << idwStats_.minWeight_ << ',' << idwStats_.maxWeight_ << ',' << idwStats_.sumWeights_ << ','
+                       << idwStats_.minInfoBefore_ << ',' << idwStats_.maxInfoBefore_ << ',' << idwStats_.minInfoAfter_
+                       << ',' << idwStats_.maxInfoAfter_;
+    }
     if (igGicpObservation_)
     {
         const auto& diagnostics = igGicpObservation_->Diagnostics();

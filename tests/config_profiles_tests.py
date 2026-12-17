@@ -3,6 +3,8 @@
 
 import hashlib
 import importlib.util
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -258,14 +260,17 @@ class MapConfigProfileTests(unittest.TestCase):
 
     def test_observation_profiles_stay_independent_and_after_sensor(self):
         expected = {"backend_default": {"model": "backend_default", "weight_model": "backend_default"},
-                    "geman_mcclure": {"model": "backend_default", "weight_model": "geman_mcclure", "gm_scale_m": 0.1}}
-        for sensor in SENSORS:
+                    "geman_mcclure": {"model": "backend_default", "weight_model": "geman_mcclure", "gm_scale_m": 0.1},
+                    "idw": {"model": "backend_default", "weight_model": "idw", "idw_bins": 120,
+                            "idw_max_elevation_deg": 30.0}}
+        for sensor in (*SENSORS, "solid_point_time"):
             for backend in GM_BACKENDS:
                 for profile in expected:
                     config = self.load(REPO_ROOT / "launch/mapping.launch",
                         (("sensor_config", self.sensor_path(sensor)), ("backend", backend),
                          ("observation", profile), ("rviz", "false")))
                     actual = self.values(config)
+                    self.assert_mapping(actual, sensor, backend)
                     for key, value in expected[profile].items():
                         self.assertEqual(actual[f"/observation/{key}"], value)
         for profile in expected:
@@ -318,6 +323,98 @@ class MapConfigProfileTests(unittest.TestCase):
             actual = self.values(self.load(launch, common + (("observation", profile),)))
             self.assertEqual(actual["/observation/model"], model)
             self.assertEqual(actual["/observation/weight_model"], weight)
+
+    def test_idw_profile_precedence_archive_and_opt_in(self):
+        expected = {"/observation/model": "backend_default", "/observation/weight_model": "idw",
+                    "/observation/idw_bins": 120, "/observation/idw_max_elevation_deg": 30.0}
+        for wrapper in WRAPPERS:
+            launch = REPO_ROOT / "launch" / wrapper
+            args = (("backend", "ivox"), ("rviz", "false"))
+            default = self.values(self.load(launch, args))
+            self.assertFalse(any(key in default for key in expected))
+            selected = self.values(self.load(launch, args + (("observation", "idw"),)))
+            self.assertEqual({key: selected[key] for key in expected}, expected)
+            self.assertIs(type(selected["/observation/idw_bins"]), int)
+            self.assertIs(type(selected["/observation/idw_max_elevation_deg"]), float)
+
+        run = Path(self._temporary.name) / "idw_profile"
+        run.mkdir()
+        sensor = run / "sensor.yaml"
+        sensor.write_text(self.sensor_path("solid").read_text(encoding="utf-8") +
+                          "\nobservation:\n  model: genz_hybrid\n  weight_model: backend_default\n"
+                          "  idw_bins: 3\n  idw_max_elevation_deg: 40\n", encoding="utf-8")
+        backend = run / "backend.yaml"
+        backend.write_text(self._runner.backend_preset_path("ivox").read_text(encoding="utf-8") +
+                           "\nobservation:\n  idw_bins: 10\n  idw_max_elevation_deg: 45\n", encoding="utf-8")
+        metadata = self._runner.observation_profile_metadata("idw", run)
+        record = metadata["observation_profile"]
+        archive = Path(record["archive"])
+        source = self._runner.observation_profile_path("idw")
+        self.assertEqual(metadata["observation_profile_option"], "idw")
+        self.assertEqual(record["name"], "idw")
+        self.assertEqual(record["source"], str(source))
+        self.assertEqual(archive, run / "observation_config.yaml")
+        self.assertEqual(archive.read_bytes(), source.read_bytes())
+        self.assertEqual(record["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+        text = self._runner.launch_text(self.dataset("solid", sensor), "ivox", backend, archive)
+        self.assertLess(text.index(str(sensor)), text.index(str(backend)))
+        self.assertLess(text.index(str(backend)), text.index(str(archive)))
+        self.assertNotIn(str(source), text)
+        selected = self.values(self.load_text("idw_archive.launch", text))
+        self.assertEqual({key: selected[key] for key in expected}, expected)
+
+        launch = REPO_ROOT / "launch/mapping.launch"
+        args = (("sensor_config", sensor), ("backend", "ivox"), ("rviz", "false"))
+        for profile, model, weight in (("none", "genz_hybrid", "backend_default"),
+                                       ("backend_default", "backend_default", "backend_default"),
+                                       ("idw", "backend_default", "idw")):
+            selected = self.values(self.load(launch, args + (("observation", profile),)))
+            self.assertEqual(selected["/observation/model"], model)
+            self.assertEqual(selected["/observation/weight_model"], weight)
+        # 未启用时，即使遗留 IDW 参数错误也只保留参数，不改变默认观测选择。
+        selected = self.values(self.load(launch, args + (("observation", "backend_default"),)))
+        self.assertEqual(selected["/observation/idw_bins"], 3)
+
+    def test_idw_cli_allows_only_compatible_backends_and_preserves_defaults(self):
+        run = Path(self._temporary.name) / "idw_cli"
+        run.mkdir()
+        bag = run / "placeholder.bag"
+        bag.touch()  # dry-run 只校验路径与配置组合，不读取 bag 或启动 ROS。
+        dataset = {"name": "test", "bag": str(bag), "config": str(self.sensor_path("solid")),
+                   "lidar_type": "solid", "lidar_topic": "/lidar/data", "imu_topic": "/s316_imu"}
+        manifest = run / "manifest.json"
+        manifest.write_text(json.dumps({"datasets": [dataset]}), encoding="utf-8")
+
+        def run_cli(*args):
+            output = StringIO()
+            argv = ["run_backend_tests.py", "--manifest", str(manifest), "--dry-run", *args]
+            with patch.object(sys, "argv", argv), redirect_stdout(output):
+                self.assertEqual(self._runner.main(), 0)
+            return output.getvalue()
+
+        default = run_cli()
+        self.assertIn(f"Matrix: {len(self._runner.DEFAULT_BACKENDS)} combination(s)", default)
+        self.assertIn("Observation profile: sensor/default", default)
+        self.assertIn("Matrix: 6 combination(s)", run_cli("--observation-profile", "backend_default"))
+        self.assertIn("Matrix: 1 combination(s)",
+                      run_cli("--observation-profile", "geman_mcclure", "--algorithms", "ivox"))
+        chosen = run_cli("--observation-profile", "idw", "--algorithms",
+                         "ikd-tree,ivox,ioctree,ig-lio-plane,ikdtree")
+        self.assertIn("Matrix: 4 combination(s)", chosen)
+        for backend in GM_BACKENDS:
+            self.assertIn(f"roslaunch[{backend}]", chosen)
+
+        with self.assertRaisesRegex(RuntimeError, "supports only --algorithms"):
+            run_cli("--observation-profile", "idw")
+        for backend in set(BACKENDS) - set(GM_BACKENDS):
+            with self.subTest(backend=backend), self.assertRaisesRegex(RuntimeError, "supports only --algorithms"):
+                run_cli("--observation-profile", "idw", "--algorithms", f"ikdtree,{backend}")
+        manifest.write_text(json.dumps({"datasets": [dataset], "algorithms": ["ivox", "ioctree"]}), encoding="utf-8")
+        self.assertIn("Matrix: 2 combination(s)", run_cli("--observation-profile", "idw"))
+        with self.assertRaisesRegex(RuntimeError, "supports only --algorithms"):
+            run_cli("--observation-profile", "idw", "--algorithms", "voxelmap")
+        manifest.write_text(json.dumps({"datasets": [dataset], "algorithms": ["voxelmap"]}), encoding="utf-8")
+        self.assertIn("Matrix: 1 combination(s)", run_cli("--observation-profile", "idw", "--algorithms", "ivox"))
 
     def test_gicp_profile_is_opt_in_and_runner_loads_its_archive(self):
         profile = "ig_lio_gicp_irls"

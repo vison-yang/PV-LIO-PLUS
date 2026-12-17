@@ -40,11 +40,22 @@
 roslaunch pv_lio_plus mapping.launch backend:=c3p_voxelmap
 roslaunch pv_lio_plus mapping_solid.launch backend:=ivox rviz:=false
 roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=i_octree observation:=geman_mcclure rviz:=false
+roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=i_octree observation:=idw rviz:=false
 roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=ikdtree observation:=genz_hybrid rviz:=false
 roslaunch pv_lio_plus mapping.launch sensor_config:=/data/my_sensor.yaml backend:=ig_lio_plane observation:=ig_lio_gicp_irls rviz:=false
 ```
 
 三个传感器入口默认选择 Avia/Mid360 的 `voxelmap_plus` 和 Solid 的 `ivox`，并加载对应后端文件。`backend` 必须是表中的名称。`observation` 省略或设为 `none` 时跳过观测预设。`backend_default` 显式恢复后端观测与权重，`geman_mcclure` 选用后端原观测并加权，适用于 `ikdtree`、`ivox`、`i_octree` 和 `ig_lio_plane`。`genz_hybrid` 只支持 `ikdtree`，使用 `backend_default` 权重选项，由混合观测内部生成信息。`genz_scale_m`、`genz_sigma_m` 的预设起始值均为 0.1 m，需按实际数据核验。切换实验应选择明确的观测配置或使用干净的 ROS master。 [混合观测设计](../doc/GENZ_HYBRID_DESIGN.md)
+
+[`idw` 预设](observations/idw.yaml)选择 `model=backend_default` 和 `weight_model=idw`，适用于上述四个共享点面后端。它与 GM 互斥，也不能叠加到 GenZ 或 GICP。`observation/idw_bins` 取 4–360 的偶整数，预设 120。`observation/idw_max_elevation_deg` 取开区间 (0°, 90°)，预设 30°。仰角绝对值达到上限的行保留原信息。关闭 IDW 时不读取这两个参数。[权重公式与保护条件](../doc/OBSERVATION_INTEGRATION_PLAN.md#idw-方向逆密度权重)
+
+启用 IDW 并记录 timing CSV 时，文件末尾会增加下列字段。分析有效观测时先排除 `observation_rejected=1` 的帧。
+
+| 列 | 统计范围 |
+| --- | --- |
+| `idw_callbacks`、`idw_ms` | 本帧实际调用加权的次数和累计毫秒，耗时已计入 `ikf_update_ms`。 |
+| `idw_voters`、`idw_weight_min`、`idw_weight_max`、`idw_weight_sum` | 末次线性化中投票的行数、全体行的权重范围及总和。总和应约等于 `effective_points`。 |
+| `idw_xy_min_before`、`idw_xy_max_before`、`idw_xy_min_after`、`idw_xy_max_after` | 末次同组点面行加权前后的水平平移信息块最小和最大特征值，单位 m⁻²。 |
 
 `ig_lio_gicp_irls` 只支持 `ig_lio_plane`，权重选项须为 `backend_default`。预设 `ig_gicp_preheat_frames: 20`，先用点面积累地图，再切换到三维 GICP。在启用该 profile 时，timing CSV 附加切换标志、对应行数及支持拒绝计数。 [GICP 设计和验收](../doc/IG_LIO_GICP_DESIGN.md)
 
@@ -57,11 +68,12 @@ rosparam load "$(rospack find pv_lio_plus)/config/backends/ivox.yaml"
 
 ## 批量测试
 
-runner 与 launch 使用相同的传感器后端顺序；`backend_config_mode` 记录为 `sensor_then_backend`。manifest 不再声明 `map_configs`，不按文件路径猜测配置层。
+runner 与 launch 使用相同的传感器后端顺序，`backend_config_mode` 记录为 `sensor_then_backend`。manifest 不再声明 `map_configs`，不按文件路径猜测配置层。运行下列示例前须将清单中的 bag 占位路径换成实际文件，`--dry-run` 也会检查路径。
 
 ```bash
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms c3p_voxelmap
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ivox --observation-profile geman_mcclure
+python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ikdtree,ivox,i_octree,ig_lio_plane --observation-profile idw --dry-run
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ikdtree --observation-profile genz_hybrid
 python3 scripts/run_backend_tests.py --manifest scripts/datasets.example.json --algorithms ig_lio_plane --observation-profile ig_lio_gicp_irls
 ```

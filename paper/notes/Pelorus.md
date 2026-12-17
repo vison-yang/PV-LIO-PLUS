@@ -30,6 +30,24 @@ $\mu$ 的单位是米，$\Sigma$ 描述格内点的位置离散程度，单位�
 
 设 $p_L$ 为去畸变后的 LiDAR 点，$T_{WI}$、$T_{IL}$ 分别表示 IMU → 世界、LiDAR → IMU 的变换，$n$、$\mu$ 为世界系单位法向和邻域均值。作者观测是有符号点面距离 $e=n^\top(T_{WI}T_{IL}p_L-\mu)$，量纲为米。实现先按点距门限筛选对应，再向滤波器提交 $-e$，观测噪声取独立的标量配置。将地图接到 PV 时，可保留原生平面和门限，按共享 IKFoM 的右扰动与外参开关生成 12 列 Jacobian。重查对应的时机须显式记录，才能解释不同迭代的比较结果。[作者配准](https://github.com/uos/pelorus/blob/a80cadf5786853539defc8c4056e6c4bd1380dd8/pelorus_reg/src/registration.rs#L831) · [PV 点面 Jacobian](../../include/map_manager/point_plane_jacobian.h)
 
+### 三维 CPU 路径的核对用例
+
+2026-12-17 复查固定快照 `a80cadf5`。平面查询按从细到粗的顺序选取首个通过几何检验的面片。切向 \(t_j\) 的边界是 \(|t_j^\top(p_W-\mu)|\le 3\sqrt{\lambda_j}+r/2\)，两条切向都要通过，所有层的余量都取最细层边长。配准随后计算
+
+\[
+s=1-0.9\,|e|/\max(\|p_L\|^2,10^{-9})^{1/4}.
+\]
+
+只有 \(s>0.9\) 才保留该点。若这一步失败，配准直接丢弃该点。这里没有再查粗层，也没有用 \(s\) 缩放信息。固定版本默认前两次迭代重新搜索，若末次搜索没有匹配，下一轮仍需搜索。见[面片边界](https://github.com/uos/pelorus/blob/a80cadf5786853539defc8c4056e6c4bd1380dd8/pelorus_localmap/src/multiresolution.rs#L408-L423)、[配准门限](https://github.com/uos/pelorus/blob/a80cadf5786853539defc8c4056e6c4bd1380dd8/pelorus_reg/src/registration.rs#L832-L864)和[复用条件](https://github.com/uos/pelorus/blob/a80cadf5786853539defc8c4056e6c4bd1380dd8/pelorus_reg/src/registration.rs#L728-L734)。
+
+下列是根据源码推导的测试输入与预期结果。尚未运行作者程序。
+
+| 输入与操作 | 预期结果 |
+| --- | --- |
+| \(r=0.5\) m、\(C=10\)，同帧写入 `(.125,.125,.125)` 和 `(105.375,79.625,−29.125)` m | 各层容量 3、3、2、2，每层保留两个独立分布。最细格键为 `(0,0,0)` 与 `(421,318,−117)`，后者父键为 `(210,159,−59)`。这两个键在[单层 32 位散列](https://github.com/uos/pelorus/blob/a80cadf5786853539defc8c4056e6c4bd1380dd8/pelorus_localmap/src/lib.rs#L997-L1008)下都得到零，多层索引则使用完整三维键。 |
+| 旧格有 100 个点，协方差为零，\(\kappa=10\)。同格新均值偏移 0.02 m | \(D^2=400\)，\(\alpha<10^{-5}\)。仅更新帧号，点数、均值和协方差保持原值。更新后命中缓存和缺格缓存都须失效。 |
+| 同层超额 1 格，两候选的帧龄与支持数分别为 6/3、4/2，其他格分数更低 | 两者分数相同，先删除三维键字典序较小者。删除后搬移尾项的索引必须仍能找到原分布。 |
+
 ## 作者实验与本周变化
 
 | 项目 | 原始证据与含义 |

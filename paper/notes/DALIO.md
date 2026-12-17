@@ -88,6 +88,19 @@ VoxelMap 与 MultiMap 的比较见论文 p. 2，§II-C；其他模块的位置�
 
 源码依据：[octree.cpp](https://github.com/hku-mars/MultiMap/blob/159c96962328aeedd32a69ed28690802a7763402/src/octree.cpp)、[multi_map.cpp](https://github.com/hku-mars/MultiMap/blob/159c96962328aeedd32a69ed28690802a7763402/src/multi_map.cpp)、[lru_cache.hpp](https://github.com/hku-mars/MultiMap/blob/159c96962328aeedd32a69ed28690802a7763402/include/lru_cache.hpp)。两种 PCA 判据一般不等价；论文 $0.1$ 不能不经验证地作为公开实现的等效阈值。公开实现的邻域偏移由调用方配置，候选超限时用 `nth_element` 选择近点，返回顺序不保证按距离排序。以上是静态源码核对，未编译或运行，也不能据此断言论文实验使用了哪个版本的具体实现。
 
+### 地图适配前的核对用例
+
+2026-12-17 按上述固定版本复查。下表列出公开实现的预期行为，供后续对照测试使用。尚未执行上游二进制。
+
+| 输入与操作 | 预期结果与原因 |
+| --- | --- |
+| 根初始化阈值为 3，同一格批量放 2 点，再增量插入第 3 点 | 批量后不可查询。增量后根锚点可查询，但 `collectAnchorPoints` 仍跳过这个未初始化根。第 4 点才触发 PCA。查询数、可视化点数和根数应分别统计。 |
+| 1 m 根格内写入四面体顶点 `(.25,.25,.25)`、`(.75,.75,.25)`、`(.75,.25,.75)`、`(.25,.75,.75)`，两层阈值均为 3，平面阈值 0.1 | 协方差为 \(I/16\)，根节点分裂且撤回临时锚点。每个子格只有一点，暂时无可查询锚点。子节点成为平面或最深层叶子后才发布自己的锚点，后续更近的输入也不会换锚。 |
+| 体素边长 1 m，在 X 坐标 −1、−0.9996、0.9996 m 处写入和查询，只查中心格 | 插入格号分别为 −2、−1、0，查询中心为 −2、−2、1。插入使用 float，查询先以 double 舍入至千分之一格。两者都对负数减 1 再截断。不能直接替换成 `floor`。 |
+| 根格容量已满，最旧的两个根依次为 A、B。只查询 A，再插入新根 C | A 被淘汰。若改为先写 A，则 B 被淘汰。根冻结后写入仍刷新 LRU。根索引存放叶内锚点的地址，查出的点须在删除根前复制。 |
+
+公开实现上限为 300000 个根。`knnSearch` 可能返回未排序的近邻，测试要检查候选集合和第 K 距离，不能用返回数组末项代替第 K 近距离。适配层应在建图前检查正整数 K、候选格偏移是否重复与坐标转换范围。分裂与撤销见 [octree.cpp L46–143](https://github.com/hku-mars/MultiMap/blob/159c96962328aeedd32a69ed28690802a7763402/src/octree.cpp#L46-L143)，索引与可见性见 [multi_map.cpp L34–124](https://github.com/hku-mars/MultiMap/blob/159c96962328aeedd32a69ed28690802a7763402/src/multi_map.cpp#L34-L124)。
+
 ## 作者实验
 
 论文在 NCLT、NCD、M3DGR、R3LIVE 和自采数据上比较 FAST-LIO2、FASTER-LIO、VoxelMap、DLIO 和 DALI-SLAM 前端；有真值轨迹使用 RMSE，回到起点的序列报告首尾误差 E2E。`DALIO*` 关闭批次选择并用全部点配准；`DALIO†` 只关闭退化抑制。主表耗时在 Intel i7-10875H 上测得，例如 nclt1 上 DALIO 为 1.34 m / 10.65 ms，FAST-LIO2 为 1.21 m / 31.34 ms；这些是完整系统在作者实验条件下的单序列结果（pp. 6–7，Tables II–III）。

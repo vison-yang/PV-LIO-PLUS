@@ -59,8 +59,9 @@ BACKENDS = {
     "bievr": "pv_lio_bievr",
 }
 DEFAULT_BACKENDS = ("voxelmap", "voxelmap_plus", "ikdtree", "ivox", "c3p_voxelmap", "octvox")
-OBSERVATION_PROFILES = ("backend_default", "geman_mcclure", "genz_hybrid", "ig_lio_gicp_irls")
+OBSERVATION_PROFILES = ("backend_default", "geman_mcclure", "genz_hybrid", "ig_lio_gicp_irls", "idw")
 OBSERVATION_REQUIRED_BACKENDS = {"genz_hybrid": "ikdtree", "ig_lio_gicp_irls": "ig_lio_plane"}
+OBSERVATION_ALLOWED_BACKENDS = {"idw": ("ikdtree", "ivox", "i_octree", "ig_lio_plane")}
 BACKEND_ALIASES = {
     "voxel_map": "voxelmap",
     "voxel": "voxelmap",
@@ -789,6 +790,9 @@ def main() -> int:
     required_backend = OBSERVATION_REQUIRED_BACKENDS.get(args.observation_profile)
     if required_backend and algorithms != [required_backend]:
         die(f"observation profile '{args.observation_profile}' requires --algorithms {required_backend}")
+    allowed_backends = OBSERVATION_ALLOWED_BACKENDS.get(args.observation_profile)
+    if allowed_backends and any(backend not in allowed_backends for backend in algorithms):
+        die(f"observation profile '{args.observation_profile}' supports only --algorithms {','.join(allowed_backends)}")
     for backend in algorithms:
         backend_preset_path(backend)
 

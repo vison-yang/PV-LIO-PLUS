@@ -1,6 +1,6 @@
 # PV-LIO-PLUS 地图与观测模型集成计划
 
-> 集成进度更新日期：2026-12-08。论文版本与来源见各自的记录。
+> 集成进度更新日期：2026-12-17。论文版本与来源见各自的记录。
 > 本文记录本地代码状态、上游构建证据和未来集成门槛；不会把构建成功写成数据集精度复现。
 > 历史名称清理已改写提交 ID；旧构建/测试记录保留实际运行时的原始 ID，对应新历史见[提交映射](doc/workspace/evidence/HISTORY_COMMIT_MAP_20261117.json)。
 
@@ -16,8 +16,8 @@
 | 阶段 5：iG-LIO 地图变体 | `ig_lio_plane` 支持默认点面及可选 `ig_lio_gicp_irls` | GICP 合成与 30 秒、197.190 秒回放通过。已核验 3 帧逐配对残差和位姿信息谱。长窗差异成因、独立精度与噪声标定待验。 |
 | 阶段 6：BIEVR / Hybrid | `bievr` 高度图变体已接入；Hybrid 等待输入 | BIEVR 完成原记录短窗、197.190 秒支持窗及第二条 X3 建图序列短窗。两档高度噪声尺度回放完整，标定与精度待验。Hybrid 等待真实逐点语义和类别策略。 |
 | 阶段 7–8：LIO-GVM 与论文储备 | LIO-GVM 缺作者定制头；论文储备未进入实施 | 前置条件满足前不增加 selector。 |
-| 阶段 9：观测/权重 | 四后端可选 GM，`ikdtree` 可选 GenZ 混合观测 | 四后端均有 GM 短窗对照，GenZ 已补 197.190 秒 IMU 支持窗。自适应关联待做。 |
-| 12 月候选评审 | MultiMap、Pelorus 进入地图候选，IDW 进入观测权重候选；三个作者源码快照均已归档 | 先复核 MultiMap 代表点与淘汰、Pelorus 容量与融合、IDW 归一化，再进入组件实现。 |
+| 阶段 9：观测/权重 | 四个共享点面后端已接入可选 IDW 源码，保留原有 GM 和 GenZ | IDW 编译和合成测试通过。四后端各完成默认与 IDW 短窗对照，支持长窗与精度待验。 |
+| 12 月地图候选 | 已按固定源码核对 MultiMap 锚点可见性、Pelorus 分层容量与面片筛选 | 两个地图均待上游行为测试，尚未增加 selector。 |
 
 第一类剩余重点是定位 i-Octree 的 Avia 历史崩溃触发链，使用参考几何标定 BIEVR 高度噪声，以及复查 GICP 长窗差异成因与独立精度。Hybrid、LIO-GVM 分别受语义输入和作者源码完整性约束。第二类的自适应关联另行实施。
 
@@ -116,8 +116,8 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 | --- | --- | --- | --- |
 | Hybrid-VoxelMap | `src/Hybrid-VoxelMap`，静态核验 HEAD `b57ce03e`；历史 `89ed71c2` | 历史共享构建；当前 checkout 有未提交修改，旧对象不可读取，未重新验证；不转用旧构建证据 | 当前地图为 UnionFind voxel/Gaussian 与合并 Plane 组合，不是八叉树。逐点语义源、同步、过滤/降采样投票及类别 3 object 处置尚待确认；先满足[输入契约](doc/HYBRID_INPUT_CONTRACT.md)，再评估 typed Plane/NDT 对应观测。无标签路径不得称完整 Hybrid。 |
 | LIO-GVM | `upstream/lio_gvm` / `c80c968e` | 阻塞：构建退出码 1 | 保留 Gaussian 地图/观测设计；需作者补齐定制 Fast-VGICP、IKFoM 和地图头文件后，再验证完整信息模型与状态映射。不可用通用依赖冒充作者接口。 |
-| [DALIO / MultiMap](paper/notes/DALIO.md) | `upstream/MultiMap` / `159c9696` | 已取得作者公开地图库 | 保留分层代表点、根节点的锚点索引及 LRU。先对照公开实现验证分裂、叶更新、查询和淘汰，完整 DALIO 另行申请。 |
-| [Pelorus](paper/notes/Pelorus.md) | `upstream/Pelorus` / `a80cadf5` | 已取得作者 Rust 工程 | 先以 CPU 实现验证四层固定容量、方向一致的平面查询、成熟度融合及淘汰；共同 IKFoM 继续负责状态更新。 |
+| [DALIO / MultiMap](paper/notes/DALIO.md#地图适配前的核对用例) | `upstream/MultiMap` / `159c9696` | 公开地图库已静态核对 | 按批量建图、增量写入分别核对根锚点可见性。验证分裂撤销、叶冻结、边界索引和写入 LRU。 |
+| [Pelorus](paper/notes/Pelorus.md#三维-cpu-路径的核对用例) | `upstream/Pelorus` / `a80cadf5` | Rust CPU 路径已静态核对 | 验证四层容量、成熟度融合和淘汰。查询取首个覆盖投影的有效面片，配准再按距离筛选。 |
 
 ## 5. 结构资格通过、但本地作者源码尚未确认的论文储备
 
@@ -211,6 +211,9 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 - 用包含首点修复的 `8953800` 源码对应节点复跑，两组仍各排空 1959 帧，估计位置差的 RMS、峰值和末端分别为 2.205、4.107、2.981 m。旧默认组第 669 帧末次观测为零却标为收敛，这次同帧有 1231 个有效点。源代码确认了滤波迭代结束和 ikd-tree 重建状态判定的缺陷，旧日志中的实际并发时序待复现。 [当前节点回放与零匹配复核](doc/workspace/evidence/GENZ_MAINLINE_REPLAY_20261130.json)
 - 修复共享稠密更新的少行计算和无后验写图，以及默认 ikd-tree 用计数拦截查询的问题。以 `validnum()=-1` 做适配层注入回归，旧判断漏掉平面配对并误插候选，新版找到配对并挡住候选。定向 CTest 4/4 共 49 个用例通过。真实异步重建的因果仍以运行时证据为准。 [编译、注入与回放记录](doc/workspace/evidence/OBSERVATION_UPDATE_20261201.json)
 - 新版默认 ikd-tree 回放同一 197.190 秒窗口，排空 1959 帧并正常退出，观测拒绝为零。第 669 帧由上一版复跑的 1231 个有效点变为 1235 个。两版同时间戳估计位置差 RMS 1.403 m、峰值 2.553 m、末端 2.443 m。 [长窗对照记录](doc/workspace/evidence/OBSERVATION_UPDATE_20261201.json)
+- 12 月 17 日接入默认关闭的 `observation/weight_model=idw`。只使用本轮点面行，按世界系法向方位重分配基础逆方差。合成用例和同窗对照分别检查权重、水平信息谱及滤波输出。[公式与适用范围](doc/OBSERVATION_INTEGRATION_PLAN.md#idw-方向逆密度权重)
+- 独立 NumPy 复算覆盖 179 种偶数分箱和历史 i-Octree 的 9 次回调。记录 01 原始输入与历史短窗、支持长窗的分话题有序哈希、末帧时间均匹配。[离线复核](doc/workspace/evidence/IDW_REVIEW_20261217.json)
+- 12 月 17 日节点构建与动态链接检查通过，CTest 15/15，含 147 个 C++ 用例和 17 项离线配置测试。四个点面后端的默认与 IDW 组合，加上 GM、GenZ 和 GICP 对照，共 11 组。每组实收 299 帧点云及 6056 条 IMU，输出 287 帧，观测拒绝为零，末帧排空并正常退出。四组 IDW 每帧均有非单位权重，六位小数 CSV 中的权重和均等于有效行数。[构建与短窗验收](doc/workspace/evidence/IDW_ACCEPTANCE_20261217.json)
 - 未来的自适应匹配门限独立开关、独立统计状态和重置条件，不由权重选项隐式改变搜索。
 - 已覆盖兼容组合、真实 `boxplus` 逐列 Jacobian、二次型与信息块、退化边界、失败回滚与写图抑制、启动配置归档和固定输入回归。分类对应统计与独立精度仍待验证。 [合成与短窗验收](doc/workspace/evidence/INTEGRATION_PROGRESS_20261130.json)
 
@@ -221,7 +224,7 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 | 文件 | 职责 |
 | --- | --- |
 | `include/map_manager/map_manager.h`、`src/map_manager/map_manager.cpp` | 地图生命周期、初始化、搜索、更新、快照、局部窗口及大小语义。 |
-| `src/mapping.cpp` | selector 对应的匹配消费与后端观测分派。 |
+| `src/mapping.cpp`、`src/mapping_backend.cpp` | 分派观测、由匹配构造观测行，并在本轮行集上计算可选权重。 |
 | `include/map_manager/map_types.h` 中的 `MapType`、`src/config.cpp` 与 `config/*.yaml` | 已有地图选择及参数解析。 |
 | `src/utils.cpp` | 轨迹和地图输出命名。 |
 | `scripts/run_backend_tests.py` | 输入清单驱动的构建、运行与结果归档；运行结论仍须指向实际记录。 |

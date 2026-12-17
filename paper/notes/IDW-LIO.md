@@ -2,7 +2,7 @@
 
 论文题为 *Inverse Density Weighting for Degeneracy-Robust Point Cloud Registration in Information Imbalance Scenarios*。[本地 PDF](../IDW-LIO.pdf) 为 [arXiv:2612.03804v1](https://arxiv.org/abs/2612.03804v1)，2026-12-02，10 页；下文页码按此版计算。截至 2026-12-08 未查到正式发表记录，PDF 页眉中的期刊名不足以证明已发表。与[固定作者仓库](https://github.com/MichaelGou-cn/IDW-LIO/tree/d64eaa9ff8a753a38bad811a9e720428d0835e60)所带 10 页稿对照，v1 调整了作者顺序、相关工作和参考文献编号；第 3–5、8 页的文字提取一致。作者仓库稿未确认正式出版状态。
 
-本文对应作者仓库的滤波实现 IDW-LIO-F 和优化实现 IDW-LIO-O。PV-LIO-PLUS 计划先评估两者共用的方向权重。
+本文对应作者仓库的滤波实现 IDW-LIO-F 和优化实现 IDW-LIO-O。PV-LIO-PLUS 采用论文与 F 分支的有效行均值归一化，沿用原点面后端的基础信息。
 
 ## 为什么长走廊会受益
 
@@ -26,4 +26,6 @@ $$
 
 论文在 16 条序列上评估。Corridor01 的 2768 个公共帧分别取帧内最大的水平条件数，再对帧求均值，均匀加权为 4.602，IDW 为 1.195。IDW-LIO-F 在该序列的 APE RMSE 为 1.124 m。前者衡量两方向信息分布，后者有轨迹参考，两者应单独报告。见论文第 7 页表 I、图 6 及相邻正文。
 
-首轮建议固定同一后端的点集、匹配和基础逆方差，只使用已有点面法向，单独评估加权增量。分别覆盖方向均衡、弱方向有少量点、完全无支撑、全为高仰角及法向翻转。先核对逐行权重、权重和、水平信息谱与空方向的秩，再比较同窗轨迹及每次线性化耗时。作者的子体素法向模块可另作消融。该组件目前只有资料和适配计划。 [观测集成方案](../../doc/OBSERVATION_INTEGRATION_PLAN.md)
+2026-12-17 核对发现，作者 [O 分支](https://github.com/MichaelGou-cn/IDW-LIO/blob/d64eaa9ff8a753a38bad811a9e720428d0835e60/IDW-LIO-O/src/mapOptmizationGps.cpp#L1567-L1777)还会自适应移动分箱，并用中位数填补高仰角权重。F 分支排除严格超过阈值的仰角，恰好达到阈值时仍投票。PV 的 `idw` 预设按论文在 30° 处停止投票，使用 120 个整周箱，随当前行集逐轮重算。保留配准平面的法向，不启用作者子体素法向，四个兼容后端均默认关闭。
+
+独立算例核对了法向翻转、跨箱和归一化，历史近邻用于检查同一组几何的水平信息谱。节点构建和四后端短窗开关对照均已通过，逐点基础信息与独立精度另行核验。 [短窗验收](../../doc/workspace/evidence/IDW_ACCEPTANCE_20261217.json) [观测集成方案](../../doc/OBSERVATION_INTEGRATION_PLAN.md#idw-方向逆密度权重) · [离线证据](../../doc/workspace/evidence/IDW_REVIEW_20261217.json)

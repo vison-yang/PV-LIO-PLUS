@@ -1,0 +1,130 @@
+{
+  "review_date": "2026-12-17",
+  "git_base": "658065e5343a84b3fbc1d1c383908766b9841b79",
+  "source_identity": "Working tree on master. File digests below cover the changed build, source, configuration and test inputs.",
+  "changed_files_sha256": {
+    "CMakeLists.txt": "3faad992d6b4ff082a997b0beefbd76f2238e8642448015c2c3f978cda04f4ad",
+    "config/observations/idw.yaml": "1bd983999f0b1b5a1e4f07e0462c52c79df6df5a3b30d47cce85aad33924f03e",
+    "include/observation/idw.h": "1f844d842278286091ecbc02ebeef500d06b3d6916a3b6fb67bed8479d1da958",
+    "include/observation/weight_config.h": "9543afbfc95abea69df4a8d425685ad8c80d2268e5aa3e53abf03aff964bb411",
+    "scripts/run_backend_tests.py": "6838f92a11c9326edb087b0e27d3d6f3793d58640658612077ede9c2eb2eafe7",
+    "src/config.cpp": "d7c0fe36f54c2bbe67b76060069d800d6b018951cabc392d2d05db8506883ea5",
+    "src/config.hpp": "2ade0cdb8b79ea886265e1beb639cd89ff2f819a4ebbd1e66a69902be9dbdc0b",
+    "src/idw_config_parser.hpp": "a426bb0495bcbe988549325c0979d98b7a9a4b775e7bccec11deb33cb5b6e37a",
+    "src/mapping.cpp": "54a51db4de48f14f45e28212a82d4934f90e5590ce82ce1ddeb4b7d02bb28c8f",
+    "src/mapping.hpp": "aebce2a6a1ba3849ac967e3b3d70f038493a16b0cc5541d793a03c2fc0737568",
+    "src/mapping_diagnostics.cpp": "b0f8eed747b5502d976c36a1351321dbd33a4c309ef0671bcbd0e82c0ef2cab0",
+    "src/observation/idw.cpp": "4f278ec627124b88498e3237084726681576a1c77bc34e6e00d5bb12f0c1d559",
+    "tests/config_profiles_tests.py": "26cec053fec6ecde4ef626ca6d0474b2aed04553ce21ccb77ab83853053cc390",
+    "tests/genz_observation_tests.cpp": "42cfac6aeba64e411780ad97159f18560ac0be19931f9a4c0acdbb9c8acd06d1",
+    "tests/idw_observation_tests.cpp": "a5744123b42bf084a241d8c5435d3824737ff3ba9c065bd3d5fc33c207d38ceb",
+    "tests/weight_model_tests.cpp": "69d91ccbd9f4709cb2aa2a29f04b1e5c0bbde296521817efa535dfcb3c0203ad"
+  },
+  "validation": {
+    "ros_distro": "noetic",
+    "offline_configuration_command": "python3 -B tests/config_profiles_tests.py",
+    "configuration_tests_passed": 17,
+    "backend_sensor_mapping_comparisons": 234,
+    "new_cpp_tests_written": 16,
+    "compiled": false,
+    "gtest_executed": false,
+    "node_replayed": false,
+    "runtime_accuracy_evaluated": false
+  },
+  "numerical_reference": {
+    "scope": "Independent NumPy full-circle votes vs half-circle votes, normal flips and reversed row order. No C++ execution.",
+    "script": "~/src/scripts/agent/pv_lio_idw_20261217/check_idw.py",
+    "script_sha256": "116375eda80bd6e96f251c016a4688fb25bd548d169766d7cfbc9433da0df5a6",
+    "result": "~/output/agent/pv_lio_idw_20261217/oracle_01/oracle.json",
+    "result_sha256": "57111468310185e000fb5425be1ed34b7b4f4c9e02277b615b013b0187f3463f",
+    "even_bin_counts_checked": 179,
+    "random_max_abs_weight_delta": 4.198863479132342e-13,
+    "axis_weights_30_bins": [
+      0.6666666666666666,
+      1.3333333333333333
+    ],
+    "axis_weights_120_bins": [
+      1,
+      1
+    ],
+    "synthetic_translation_information_diagonal": [
+      4,
+      8,
+      5
+    ],
+    "synthetic_translation_rhs": [
+      4,
+      -32,
+      25
+    ],
+    "archived_match_check": {
+      "reference": "I_OCTREE_QUERY_TRACE_20261201.json",
+      "trace_sha256_verified": true,
+      "scope": "Five stored neighbors per accepted match, refit with double least squares. Unit base precision only. Historical point covariances were not logged.",
+      "callbacks": 9,
+      "matches": 8365,
+      "voters": 5069,
+      "max_abs_weight_sum_minus_row_count": 2.2737367544323206e-13,
+      "max_abs_weight_delta": 3.1796787425264483e-13,
+      "max_abs_refit_residual_delta_m": 0.001304358771688996,
+      "xy_condition_number_ranges": {
+        "before": [
+          1.4294952606708247,
+          2.4329141132317846
+        ],
+        "after": [
+          1.055199461249915,
+          1.3930588714496337
+        ]
+      }
+    }
+  },
+  "raw_input_preflight": {
+    "scope": "SOLID record 01. Offline message decoding only, with Header.seq normalized to zero before per-topic hashing.",
+    "script": "~/src/scripts/agent/pv_lio_idw_20261217/check_inputs.py",
+    "script_sha256": "8827436e0ef96f2ad31ff433bdb054f4f64908b05b1b0d72e0f47d31377f15b4",
+    "result": "~/output/agent/pv_lio_idw_20261217/inputs_01/inputs.json",
+    "result_sha256": "03e59a872e9acad8342aba9bc4ad544ad431f5981552a99cb589b64df651b89e",
+    "sensor_profile": "config/solid_point_time.yaml",
+    "sensor_sha256": "7b21487191758b9b8a279ce3fcafcc2be86ae8026749bac32b8d21d136abd968",
+    "calibration_sha256": "f579332586fdc26a266574c28eff1eda9797098c6cbe2407c19b98c205142267",
+    "max_abs_rotation_error": 0,
+    "max_abs_translation_error_m": 0,
+    "reference": "MAP_ACCEPTANCE_20261117.json",
+    "first_retained_ns": 12614364000000,
+    "windows": {
+      "supported": {
+        "reference_run": "bievr_supported_window",
+        "absolute_window_ns_inclusive": [
+          12614334000000,
+          12811524000000
+        ],
+        "seeker_play_duration_sec": 197.16,
+        "lidar_count": 1971,
+        "imu_count": 39835,
+        "topic_hashes_match_reference": true,
+        "last_filtered_scan_end_ns": 12811523812025,
+        "unadjusted_duration_counts": {
+          "cloud": 1972,
+          "imu": 39835
+        }
+      },
+      "short": {
+        "reference_run": "i_octree_reference30",
+        "absolute_window_ns_inclusive": [
+          12614334000000,
+          12644334000000
+        ],
+        "seeker_play_duration_sec": 29.97,
+        "lidar_count": 299,
+        "imu_count": 6056,
+        "topic_hashes_match_reference": true,
+        "last_filtered_scan_end_ns": 12644323817987,
+        "unadjusted_duration_counts": {
+          "cloud": 300,
+          "imu": 6062
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,7 @@
 #include <exception>
 #include <stdexcept>
 
+#include "idw_config_parser.hpp"
 #include "map_manager/map_config.h"
 #include "observation/weight_config.h"
 #include "preprocess.h"
@@ -186,7 +187,19 @@ bool Config::Load(ros::NodeHandle& nh)
         const auto* backend = MapTypeName(map_manager_config_->type);
         observation::ValidateObservationModelConfig(observationModel, backend, observationWeightModel_, genzScaleM_,
                                                     genzSigmaM_);
-        observation::ValidateWeightConfig(observationWeightModel_, backend, gmScaleM_);
+        if (observationWeightModel_ == "idw")
+        {
+            // 用 XML-RPC 原始类型拒绝小数转整数和类型错误后的默认值回退。
+            idwBins_            = observation::g_defaultIdwBins;
+            idwMaxElevationDeg_ = observation::g_defaultIdwMaxElevationDeg;
+            XmlRpc::XmlRpcValue value;
+            if (nh.getParam("observation/idw_bins", value) && !detail::ParseIdwBins(value, idwBins_))
+                throw std::invalid_argument("observation/idw_bins must be an integer");
+            if (nh.getParam("observation/idw_max_elevation_deg", value) &&
+                !detail::ParseIdwMaxElevationDeg(value, idwMaxElevationDeg_))
+                throw std::invalid_argument("observation/idw_max_elevation_deg must be numeric");
+        }
+        observation::ValidateWeightConfig(observationWeightModel_, backend, gmScaleM_, idwBins_, idwMaxElevationDeg_);
         if (isIgGicpIrls_)
             observation::ValidateIgGicpConfig(igGicpPreheatFrames_, num_max_iterations_, filter_size_surf_min_,
                                               map_manager_config_->igResolution_);

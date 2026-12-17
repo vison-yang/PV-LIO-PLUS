@@ -1,4 +1,4 @@
-/** @file genz_observation_tests.cpp @brief GenZ 分类、公共状态、混合信息与回滚的合成判据。 */
+/** @file genz_observation_tests.cpp @brief GenZ 分类、混合信息与共享对角滤波更新的合成判据。 */
 #include <gtest/gtest.h>
 #include <omp.h>
 
@@ -10,6 +10,7 @@
 
 #include "observation/genz.h"
 #include "observation/genz_pca.h"
+#include "observation/idw.h"
 #include "observation/update_guard.h"
 #include "observation/weight_config.h"
 #include "use-ikfom.hpp"
@@ -447,6 +448,40 @@ TEST(DiagonalObservationUpdate, SupportsPositiveRowCountsBelowStateDimension)
         EXPECT_NEAR(filter.get_x().pos.x(), 0.5 * (1.0 - posteriorVariance), 1e-12);
         EXPECT_NEAR(filter.get_P()(0, 0), posteriorVariance, 1e-12);
     }
+}
+
+/** @brief 用 18 个 X 向和 6 个 Y 向点面行，核对 IDW 进入真实滤波后的均值与协方差。 */
+TEST(DiagonalObservationUpdate, AppliesIdwToInformationExactlyOnce)
+{
+    const auto observe = [](state_ikfom& state, esekfom::dyn_share_datastruct<double>& data) {
+        data.h_x.setZero(24, 12);
+        data.h_x.col(0).head(18).setOnes();
+        data.h_x.col(1).tail(6).setOnes();
+        data.h.resize(24);
+        data.h.head(18).setConstant(0.5 - state.pos.x());
+        data.h.tail(6).setConstant(-0.25 - state.pos.y());
+        data.R.resize(24, 1);
+        data.R.col(0).head(18).setConstant(2.0);
+        data.R.col(0).tail(6).setConstant(4.0);
+
+        IdwStats stats;
+        data.valid = ApplyIdwWeights(data.h_x, data.R, 120, 30.0, stats) && ValidScalarRows(data, state_ikfom::DOF);
+    };
+
+    DiagonalTestFilter filter(state_ikfom{}, DiagonalTestFilter::cov::Identity());
+    std::array<double, state_ikfom::DOF> limits;
+    limits.fill(1e-6);
+    filter.init_dyn_share(get_f, df_dx, df_dw, observe, 0, limits.data());
+    bool hasPosterior = false;
+    filter.update_iterated_dyn_share_diagonal(&hasPosterior);
+    ASSERT_TRUE(hasPosterior);
+
+    // 权重分别为 2/3 和 2，两轴观测信息分别为 24、48，单位先验各加 1。
+    EXPECT_NEAR(filter.get_x().pos.x(), 12.0 / 25.0, 1e-12);
+    EXPECT_NEAR(filter.get_x().pos.y(), -12.0 / 49.0, 1e-12);
+    EXPECT_NEAR(filter.get_P()(0, 0), 1.0 / 25.0, 1e-12);
+    EXPECT_NEAR(filter.get_P()(1, 1), 1.0 / 49.0, 1e-12);
+    EXPECT_NEAR(filter.get_P()(2, 2), 1.0, 1e-12);
 }
 
 /** @brief 启动校验只允许 GenZ 和 ikdtree 默认权重配对。 */
