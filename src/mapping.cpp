@@ -60,13 +60,19 @@
 #include "observation/measurement.h"
 #include "observation/update_guard.h"
 #include "observation/weight_config.h"
-#include "utils.hpp"
 
 namespace pv_lio_plus
 {
 namespace
 {
 constexpr double kInitTime = 0.1;
+
+/** @brief 请求退出主循环，轨迹和点云仍由主线程在循环结束后保存。 */
+void SigHandle(int sig)
+{
+    ROS_WARN("catch sig %d", sig);
+    ros::requestShutdown();
+}
 }  // namespace
 
 Mapping* Mapping::active_instance_ = nullptr;
@@ -248,7 +254,8 @@ bool Mapping::Initialize(ros::NodeHandle& nh)
     kf_.init_dyn_share(get_f, df_dx, df_dw, ObservationModelTrampoline, config_.num_max_iterations_, limits.data());
 
     // 配置和滤波器就绪后注册 ROS 输入与输出。
-    publish_subscribe_.Initialize(nh, config_, config_.preprocess());
+    input_.Initialize(nh, config_, config_.preprocess());
+    output_.Initialize(nh, config_);
     return true;
 }
 
@@ -311,7 +318,33 @@ bool Mapping::PrepareScan(const MeasureGroup& measures)
     return true;
 }
 
-/** @brief 依次同步、配准、提交地图与发布结果，在退出时统一保存轨迹和点云。 */
+/** @brief 在同一份地图上完成本帧迭代。返回收敛标志，是否写图由观测保护单独决定。 */
+bool Mapping::RegisterScan(double lidarEndTime)
+{
+    if (hvox_observations_) hvox_observations_->BeginFrame();
+    search_time_           = 0.;
+    const auto filterStart = TimingClock::now();
+    PrepareFrameDiagnostics(lidarEndTime);
+    if (isIgGicpActive_)
+    {
+        // 源形状只在帧首生成，并与排序后的注册点索引对齐。
+        igGicpObservation_->BeginFrame(*feats_undistort_, *feats_undistort_down_,
+                                       down_size_filter_surf_.getLeafSize()[0],
+                                       config_.map_manager_config().igResolution_);
+        search_time_ = ElapsedMilliseconds(filterStart);
+    }
+    const bool isConverged = UpdateFilter();
+    eseikf_time_           = ElapsedMilliseconds(filterStart);
+
+    // 拒绝观测时滤波器已恢复到预测状态，该状态仍用于发布。
+    state_point_           = kf_.get_x();
+    const auto updateStart = TimingClock::now();
+    observation::CommitAcceptedMapUpdate(isObservationRejected_, [this]() { UpdateMap(); });
+    update_time_ = ElapsedMilliseconds(updateStart);
+    return isConverged;
+}
+
+/** @brief 串行接收、同步、配准与发布，退出后保存剩余结果并报告输入统计。 */
 int Mapping::Run()
 {
     ros::NodeHandle nh;
@@ -324,69 +357,27 @@ int Mapping::Run()
     {
         ros::spinOnce();
 
-        const auto t0 = TimingClock::now();
-
-        if (!publish_subscribe_.SyncPackages())
+        const auto frameStart        = TimingClock::now();
+        const MeasureGroup* measures = input_.TrySync();
+        if (!measures)
         {
             rate.sleep();
             continue;
         }
 
-        const MeasureGroup& measures = publish_subscribe_.measures();
-        const double lidar_end_time  = publish_subscribe_.lidar_end_time();
-        if (!PrepareScan(measures)) continue;
+        if (!PrepareScan(*measures)) continue;
+        const double lidarEndTime = measures->lidar_end_time;
+        const bool isConverged    = RegisterScan(lidarEndTime);
 
-        // 清理上一帧观测缓存，再进入本帧迭代更新。
-        if (hvox_observations_) hvox_observations_->BeginFrame();
-        search_time_  = 0.;
-        const auto t2 = TimingClock::now();
-        PrepareFrameDiagnostics(lidar_end_time);
-        if (isIgGicpActive_)
-        {
-            // 源形状只在帧首生成，并与排序后的注册点索引对齐。
-            igGicpObservation_->BeginFrame(*feats_undistort_, *feats_undistort_down_,
-                                           down_size_filter_surf_.getLeafSize()[0],
-                                           config_.map_manager_config().igResolution_);
-            search_time_ = ElapsedMilliseconds(t2);
-        }
-        const bool isConverged = UpdateFilter();
-        eseikf_time_           = ElapsedMilliseconds(t2);
-
-        // 后验决定是否写图，收敛标志只用于发布和统计。拒绝时发布恢复后的预测。
-        state_point_ = kf_.get_x();
-        geo_quat_.x  = state_point_.rot.coeffs()[0];
-        geo_quat_.y  = state_point_.rot.coeffs()[1];
-        geo_quat_.z  = state_point_.rot.coeffs()[2];
-        geo_quat_.w  = state_point_.rot.coeffs()[3];
-
-        const auto t3 = TimingClock::now();
-        observation::CommitAcceptedMapUpdate(isObservationRejected_, [this]() { UpdateMap(); });
-        update_time_ = ElapsedMilliseconds(t3);
-
-        // 发布当前状态及配置启用的地图输出。
+        // 同一帧的状态、点云和地图均使用帧尾时间。
         const auto mapCloud = config_.map_publish_en_ ? SnapshotMap() : PointCloudXYZI::Ptr();
-        publish_subscribe_.PublishFrame(feats_undistort_, feats_undistort_down_, state_point_, kf_, *imu_process_,
-                                        geo_quat_, isConverged);
+        output_.PublishFrame(
+            {*feats_undistort_, *feats_undistort_down_, state_point_, kf_, *imu_process_, lidarEndTime, isConverged});
         if (config_.publish_voxel_map_) PublishVoxelPlanes();
-        if (mapCloud) publish_subscribe_.PublishMapSnapshot(*mapCloud, lidar_end_time);
+        if (mapCloud) output_.PublishMapSnapshot(*mapCloud, lidarEndTime);
 
-        total_time_ = ElapsedMilliseconds(t0);
-
-        const double frame_count = static_cast<double>(scan_total_count_ + 1);
-        avg_eseikf_time_ += (eseikf_time_ - avg_eseikf_time_) / frame_count;
-        avg_search_time_ += (search_time_ - avg_search_time_) / frame_count;
-        avg_update_time_ += (update_time_ - avg_update_time_) / frame_count;
-        avg_total_time_ += (total_time_ - avg_total_time_) / frame_count;
-        ++scan_total_count_;
-
-        WriteTimingLog(lidar_end_time, isConverged);
-
-        if (!config_.timing_log_en_)
-        {
-            std::printf("[%4.4f] Pos: %3.3f %3.3f %3.3f %d\n", lidar_end_time - first_lidar_time_, state_point_.pos(0),
-                        state_point_.pos(1), state_point_.pos(2), static_cast<int>(isConverged));
-        }
-
+        total_time_ = ElapsedMilliseconds(frameStart);
+        RecordFrameStatistics(lidarEndTime, isConverged);
         rate.sleep();
     }
 
@@ -394,7 +385,8 @@ int Mapping::Run()
     CloseTimingLog();
     CloseIgGicpPairLog();
     CloseIOctreeQueryLog();
-    publish_subscribe_.SaveResults(config_, config_.map_manager_config().type);
+    output_.SaveResults();
+    input_.PrintSummary();
     return 0;
 }
 

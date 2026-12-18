@@ -49,8 +49,9 @@ enum class MapType
 };
 
 MapType ParseMapType(const std::string &name);
-
 const char *MapTypeName(MapType type);
+bool IsSupportedMapType(MapType type);
+std::string ResultFileStem(MapType type);
 
 /** @brief LiDAR 系和世界系中的一个地图点。 */
 struct MapPoint

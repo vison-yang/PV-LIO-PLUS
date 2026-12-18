@@ -2,6 +2,26 @@
 
 主节点现由 [mapping.cpp](../src/mapping.cpp) 编排每帧处理。[mapping_backend.cpp](../src/mapping_backend.cpp) 持有原生地图实现的唯一包含点，配置由 [config.cpp](../src/config.cpp) 独立编译。下文带旧行号的依赖分析记录拆分前的结构。
 
+## 当前代码入口
+
+沿 [`Mapping::Run`](../src/mapping.cpp) 读一帧时，先看 [`MapManager`](../src/map_manager/map_manager.cpp) 的 `initialize`、`update` 和 `search`。首批点和清图后的首批点共用初始化入口。迭代期间不插入当前扫描，本帧通过观测检查后才写图。修订号用于判断观测缓存是否仍可复用，各后端递增时机不同。
+
+| 要检查的行为 | 实现与边界 |
+| --- | --- |
+| 配置和文件名 | [map_types.cpp](../src/map_manager/map_types.cpp) 集中维护类型、规范名称、兼容别名和文件前缀。 |
+| VoxelMap、VoxelMap++、C3P、OctVox | [map_manager.cpp](../src/map_manager/map_manager.cpp) 按后端分组保留原生建图与查询。两种 PV 类型共享点转换，原生匹配保留各自的字段。 |
+| ikd-tree、iVox | `UpdatePointBackend` 先查询旧图，再分两批插入。`SelectInsertion` 保留各自的等距处理和三轴边界。[点面拟合](../src/map_manager/point_plane.cpp) 由多个点图后端共用。 |
+| hVox、R-VoxelMap | [hVox](../src/map_manager/backends/hvox_backend.cpp) 负责移动盒输入检查和 L1 面元查询。[R-VoxelMap](../src/map_manager/backends/r_voxelmap_backend.hpp) 负责递归平面查询和 LRU 写入，原生头含静态平面编号，只在管理器所在编译单元使用。 |
+| i-Octree、iG-LIO、BIEVR | [i-Octree](../src/map_manager/backends/i_octree_backend.cpp)、[iG-LIO](../src/map_manager/backends/ig_lio_backend.cpp) 和 [BIEVR](../src/map_manager/backends/bievr_backend.cpp) 先构建替换图，成功后由管理器接管。高度图通过 `FindBievrHeight` 查询，GICP 通过 `VisitIgLioCandidates` 读取统计量，GenZ 通过 `FindIkdNeighbors` 获取邻点。 |
+
+原生存储由管理器持有。[后端观测](../src/mapping_backend.cpp) 根据匹配结果生成观测行。[订阅与同步](../src/sensor_input.cpp) 和[发布与保存](../src/mapping_output.cpp) 只在主线程交换当前帧，后端不持有传感器队列或发布器。
+
+### 并行查询与写入顺序
+
+[VoxelMap](../include/map_manager/native/voxelmap/voxel_map_util.hpp) 和 [VoxelMap++](../include/map_manager/native/voxelmap_plus/voxelmapplus_util.hpp) 的 `BuildResidualListOMP` 为每个查询点分配独立的匹配结果和有效标记。并行循环结束后按输入顺序收集有效行。多个线程写入 `std::vector<bool>` 的相邻下标可能改动同一个存储字，因此这里用普通结构体保存标记。
+
+VoxelMap++ 的多个点可能落在同一非根节点。并行阶段只追溯根节点，串行阶段再压缩主查询路径、释放非根节点的平面。主查询未匹配时仍执行压缩，候补体素不做压缩。VoxelMap 并行更新不同根体素时，原生平面编号通过原子操作领取，编号顺序仍取决于执行顺序。
+
 ## 当前验收进度
 
 ### i-Octree 原生查询诊断

@@ -90,6 +90,8 @@ target_compile_options(pv_lio_plus_i_octree_native PRIVATE
 set_target_properties(pv_lio_plus_i_octree_native PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 set(PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES
+  src/map_manager/map_types.cpp
+  src/map_manager/backends/hvox_backend.cpp
   # Compile Eigen/SVD native code per consumer to keep assertion macros consistent.
   include/map_manager/native/bievr/voxel_map.cpp
   src/map_manager/backends/bievr_backend.cpp
@@ -106,10 +108,10 @@ add_executable(pv_lio_plus_node
   src/mapping_geometry.cpp
   src/mapping_diagnostics.cpp
   src/config.cpp
-  src/utils.cpp
+  src/sensor_input.cpp
+  src/mapping_output.cpp
   src/preprocess.cpp
   src/imu_processing.cpp
-  src/publish_subscribe.cpp
   src/observation/genz.cpp
   src/observation/idw.cpp
   src/observation/ig_lio_gicp.cpp
@@ -131,15 +133,11 @@ if(CATKIN_ENABLE_TESTING)
   endif()
   catkin_add_gtest(pv_lio_plus_sensor_chain_tests
     tests/imu_processing_tests.cpp tests/sync_packages_tests.cpp
-    src/imu_processing.cpp src/utils.cpp src/preprocess.cpp)
+    src/imu_processing.cpp src/sensor_input.cpp src/preprocess.cpp)
   if(TARGET pv_lio_plus_sensor_chain_tests)
     target_include_directories(pv_lio_plus_sensor_chain_tests BEFORE PRIVATE
       ${PV_LIO_PLUS_EIGEN_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_dependencies(pv_lio_plus_sensor_chain_tests ${catkin_EXPORTED_TARGETS})
-    # catkin 的 -rdynamic 会保留未调用的地图输出函数；测试只链接传感器链路。
-    target_compile_options(pv_lio_plus_sensor_chain_tests PRIVATE -ffunction-sections)
-    set_target_properties(pv_lio_plus_sensor_chain_tests PROPERTIES
-      LINK_FLAGS "-Wl,--no-export-dynamic,--gc-sections")
     target_link_libraries(pv_lio_plus_sensor_chain_tests ${catkin_LIBRARIES} ${PCL_LIBRARIES})
   endif()
   catkin_add_gtest(pv_lio_plus_bievr_map_tests tests/bievr_map_tests.cpp
@@ -159,7 +157,7 @@ if(CATKIN_ENABLE_TESTING)
     target_include_directories(pv_lio_plus_weight_model_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   endif()
   catkin_add_gtest(pv_lio_plus_map_contract_tests tests/map_contract_tests.cpp ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
-  catkin_add_gtest(pv_lio_plus_r_voxelmap_tests tests/r_voxelmap_tests.cpp src/utils.cpp src/preprocess.cpp
+  catkin_add_gtest(pv_lio_plus_r_voxelmap_tests tests/r_voxelmap_tests.cpp
     ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
   catkin_add_gtest(pv_lio_plus_hvox_map_tests tests/hvox_map_tests.cpp ${PV_LIO_PLUS_MAP_MANAGER_ADAPTER_SOURCES})
   catkin_add_gtest(pv_lio_plus_hvox_observation_tests tests/hvox_observation_tests.cpp)

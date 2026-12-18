@@ -12,6 +12,7 @@
  * Modified: 2025-06-09, 2026-08-09; license notice updated: 2026-08-16.
  */
 
+/** @file voxelmapplus_util.hpp @brief VoxelMap++ 体素合并、原生平面匹配与可视化。 */
 #ifndef VOXEL_MAP_PLUS_UTIL_HPP
 #define VOXEL_MAP_PLUS_UTIL_HPP
 
@@ -770,22 +771,29 @@ namespace voxel_map_plus_ns
         }
     }
 
+    /** @brief 只读遍历并查集，所有查询完成前不改父指针或释放平面。 */
+    inline UnionFindNode *FindRoot(UnionFindNode *node)
+    {
+        while (node->rootNode != node) node = node->rootNode;
+        return node;
+    }
+
+    /** @brief 并行计算匹配，再串行压缩主查询节点的路径并按输入顺序收集残差。 */
     void BuildResidualListOMP(const unordered_map<VOXEL_LOC, UnionFindNode *> &voxel_map,
-                              const std::vector<pointWithCov> &pv_list,
-                              std::vector<ptpl> &ptpl_list,
+                              const std::vector<pointWithCov> &pv_list, std::vector<ptpl> &ptpl_list,
                               std::vector<V3D> &non_match)
     {
-        // std::mutex mylock;
+        /** @brief 每点独占标志和结果。借用的节点仅在本批查询及其后的串行压缩中有效。 */
+        struct QueryResult
+        {
+            ptpl match_;
+            bool isMatched_      = false;
+            UnionFindNode *node_ = nullptr;
+            UnionFindNode *root_ = nullptr;
+        };
         ptpl_list.clear();
         ptpl_list.reserve(pv_list.size());
-        std::vector<ptpl> all_ptpl_list(pv_list.size());
-        std::vector<bool> useful_ptpl(pv_list.size());
-        // std::vector<size_t> index(pv_list.size());
-        // for (size_t i = 0; i < index.size(); ++i)
-        // {
-        //     index[i]       = i;
-        //     useful_ptpl[i] = false;
-        // }
+        std::vector<QueryResult> results(pv_list.size());
 
 #ifdef MP_EN
         omp_set_num_threads(MP_PROC_NUM);
@@ -808,24 +816,12 @@ namespace voxel_map_plus_ns
 
             if (iter != voxel_map.end())
             {
-                UnionFindNode *currentRootNode = iter->second;
-                ptpl single_ptpl;
-                bool is_sucess = false;
-
-                /*** Pruning and Memory Free***/
-                while (currentRootNode->rootNode != currentRootNode)
-                {
-                    currentRootNode = currentRootNode->rootNode;
-                    if (currentRootNode->rootNode == currentRootNode)
-                    {
-                        iter->second->rootNode = currentRootNode;
-                        iter->second->plane_ptr_.reset();
-                        // use_count = 0, free the plane memory usage
-                    }
-                }
-
-                BuildSingleResidual(pv, currentRootNode, is_sucess, single_ptpl);
-                if (!is_sucess)
+                auto &result                = results[i];
+                result.node_                = iter->second;
+                result.root_                = FindRoot(result.node_);
+                const auto *currentRootNode = result.root_;
+                BuildSingleResidual(pv, currentRootNode, result.isMatched_, result.match_);
+                if (!result.isMatched_)
                 {
                     VOXEL_LOC near_position = position;
                     if (loc_xyz[0] > (currentRootNode->voxel_center_[0] + quater_length))
@@ -855,39 +851,21 @@ namespace voxel_map_plus_ns
                     auto iter_near = voxel_map.find(near_position);
                     if (iter_near != voxel_map.end())
                     {
-                        UnionFindNode *near_octo = iter_near->second;
-                        while (near_octo->rootNode != near_octo)
-                        {
-                            near_octo = near_octo->rootNode;
-                        }
-                        BuildSingleResidual(pv, near_octo, is_sucess, single_ptpl);
+                        BuildSingleResidual(pv, FindRoot(iter_near->second), result.isMatched_, result.match_);
                     }
-                }
-                if (is_sucess)
-                {
-                    // mylock.lock();
-                    useful_ptpl[i]   = true;
-                    all_ptpl_list[i] = single_ptpl;
-                    // mylock.unlock();
-                }
-                else
-                {
-                    // mylock.lock();
-                    useful_ptpl[i] = false;
-                    // mylock.unlock();
                 }
             }
         }
-        for (size_t i = 0; i < useful_ptpl.size(); i++)
+
+        // 多个点可能访问同一节点。主查询即使匹配失败也压缩路径，候补体素只读。
+        for (const auto &result : results)
         {
-            if (useful_ptpl[i])
+            if (result.node_ != result.root_)
             {
-                ptpl_list.push_back(all_ptpl_list[i]);
+                result.node_->rootNode = result.root_;
+                result.node_->plane_ptr_.reset();
             }
-            // else
-            // {
-            //     non_match.push_back(all_ptpl_list[i].point);
-            // }
+            if (result.isMatched_) ptpl_list.push_back(result.match_);
         }
     }
 

@@ -226,7 +226,8 @@ PV-LIO 最早在 FAST-LIO2 源码框架中以概率体素地图 VoxelMap 替换 
 | `include/map_manager/map_manager.h`、`src/map_manager/map_manager.cpp` | 地图生命周期、初始化、搜索、更新、快照、局部窗口及大小语义。 |
 | `src/mapping.cpp`、`src/mapping_backend.cpp` | 分派观测、由匹配构造观测行，并在本轮行集上计算可选权重。 |
 | `include/map_manager/map_types.h` 中的 `MapType`、`src/config.cpp` 与 `config/*.yaml` | 已有地图选择及参数解析。 |
-| `src/utils.cpp` | 轨迹和地图输出命名。 |
+| [sensor_input.cpp](src/sensor_input.cpp) | 注册传感器回调、缓存点云和 IMU、按帧尾同步并统计实收。 |
+| [mapping_output.cpp](src/mapping_output.cpp)、[map_types.cpp](src/map_manager/map_types.cpp) | 发布位姿、路径和点云，按后端规范名称保存轨迹和 PCD。 |
 | `scripts/run_backend_tests.py` | 输入清单驱动的构建、运行与结果归档；运行结论仍须指向实际记录。 |
 
 十一个地图 selector 的默认观测包含十个点面/概率平面分支和一个 BIEVR 高度分支。BIEVR 使用 `HeightSample`，GenZ 使用 `GenzMatch`，iG-LIO GICP 使用独立的 `IgGicpMatch`，对应的三维相关信息经白化进入公共滤波。

@@ -8,251 +8,392 @@
 
 /**
  * @file map_manager.cpp
- * @brief Backend dispatch and local-window implementation for MapManager.
+ * @brief 选择地图后端，管理公共生命周期、窗口和快照。
  */
 
 #include "map_manager/map_manager.h"
 
 #include "backends/bievr_backend.h"
+#include "backends/hvox_backend.h"
 #include "backends/i_octree_backend.h"
 #include "backends/ig_lio_backend.h"
-#include "map_manager/native/hvox/VoxelMap.h"
-#include "map_manager/native/r_voxelmap/r_voxelmap.hpp"
+#include "backends/r_voxelmap_backend.hpp"
 #include "point_plane.h"
 
-// ikd-tree is a header/template implementation.  Keep the native source in
-// the PV translation unit so the imported backend is self-contained.
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
+#include <utility>
 
+// ikd-tree 模板实现与原生 PV 地图头在同一编译单元内实例化。
 #include "map_manager/native/ikdtree/ikd_tree.cpp"
 
 namespace pv_lio_plus
 {
 namespace
 {
-void ValidateHVoxConfig(const MapManagerConfig &config)
+/** @brief 在替换旧图前完成后端参数检查，保留各后端的窗口限制。 */
+void ValidateBackendConfig(const MapManagerConfig &config)
 {
-    const float resolution = static_cast<float>(config.hvox_voxel_size);
-    const float distance = static_cast<float>(config.hvox_max_distance);
-    const float multiplier = static_cast<float>(config.hvox_box_multiplier);
-    const float planarity = static_cast<float>(config.hvox_planarity_threshold);
-    const auto positive = [](double value) { return std::isfinite(value) && value > 0.0; };
-    if (!positive(config.hvox_voxel_size) || !positive(resolution) ||
-        config.hvox_hierarchy_factor <= 0 || config.hvox_hierarchy_factor > (1 << 20) ||
-        config.hvox_hierarchy_factor % 2 == 0 ||
-        !positive(resolution * static_cast<float>(config.hvox_hierarchy_factor)) ||
-        !std::isfinite(config.hvox_planarity_threshold) || config.hvox_planarity_threshold < 0.0 ||
-        !std::isfinite(planarity) || !positive(config.hvox_max_distance) || !positive(distance) ||
-        !positive(config.hvox_box_multiplier) || !positive(multiplier) ||
-        !positive(distance * multiplier) || !positive(distance / multiplier) ||
-        !std::isfinite(config.hvox_lidar_noise_std) || config.hvox_lidar_noise_std < 0.0 ||
-        !std::isfinite(config.hvox_lidar_noise_std * config.hvox_lidar_noise_std))
+    switch (config.type)
     {
-        throw std::invalid_argument("invalid mapping/hvox parameters");
-    }
-    if (config.local_window_enabled)
-    {
-        throw std::invalid_argument("mapping/local_window_en is not supported by hVox; it uses its native moving box");
-    }
-}
-
-// The native implementation bins floats into int keys and offsets Morton keys.
-// Check before conversion so nonfinite/out-of-range coordinates cannot invoke
-// undefined float-to-int conversion or signed overflow in the native code.
-void ValidateHVoxCoordinate(const V3D &position, const MapManagerConfig &config)
-{
-    if (!position.allFinite()) throw std::invalid_argument("hVox point must be finite");
-    const float resolution = static_cast<float>(config.hvox_voxel_size);
-    const double min_key = static_cast<double>(std::numeric_limits<int>::min()) + config.hvox_hierarchy_factor - 1;
-    const double max_key = static_cast<double>(std::numeric_limits<int>::max()) - (1 << 20);
-    for (int axis = 0; axis < 3; ++axis)
-    {
-        const float value = static_cast<float>(position[axis]);
-        const float quotient = value / resolution;
-        const double key = std::floor(static_cast<double>(quotient));
-        if (!std::isfinite(value) || !std::isfinite(quotient) || key < min_key || key > max_key)
-            throw std::invalid_argument("hVox point is outside the native float voxel-key domain");
-    }
-}
-
-void ValidateHVoxUpdate(const MapPointList &points, const MapUpdateContext &context,
-                        const MapManagerConfig &config)
-{
-    if (!context.imu_position_world || !context.imu_position_world->allFinite() ||
-        !context.imu_position_world->cast<float>().allFinite())
-        throw std::invalid_argument("hVox requires a finite world-frame IMU position");
-    for (const auto &point : points) ValidateHVoxCoordinate(point.point_world, config);
-}
-
-lio::PointCloudPtr ToHVoxCloud(const MapPointList &points)
-{
-    auto cloud = std::make_shared<lio::PointCloud>();
-    cloud->reserve(points.size());
-    for (const auto &point : points) cloud->push_back(lio::Point3D::from_eigen(point.point_world));
-    return cloud;
-}
-
-r_voxelmap_ns::voxel_map_config MakeRVoxelConfig(const MapManagerConfig &config)
-{
-    r_voxelmap_ns::voxel_map_config native{};
-    native.voxel_size = static_cast<float>(config.voxel_size);
-    native.max_layer = config.max_layer;
-    native.planer_threshold = static_cast<float>(config.plane_threshold);
-    native.max_points_size = config.max_points_size;
-    native.max_cov_points_size = config.max_cov_points_size;
-    native.max_root_points_size = config.r_max_root_points_size;
-    native.update_size_threshold = config.r_update_size_threshold;
-    native.update_inlier_distance_threshold = config.r_update_inlier_distance_threshold;
-    native.reinit_size_vec = config.r_reinit_size_vec;
-    native.lru_capacity = config.r_lru_capacity;
-    native.ransac_max_iter = config.r_ransac_max_iter;
-    native.ransac_sample_num = config.r_ransac_sample_num;
-    native.ransac_inlier_distance_threshold = config.r_ransac_inlier_distance_threshold;
-    native.ransac_isplane_p_threshold = config.r_ransac_isplane_p_threshold;
-    native.sample_seed = config.r_sample_seed;
-    native.valid_check_max_layer = config.r_valid_check_max_layer;
-    native.valid_check_min_points_size = config.r_valid_check_min_points_size;
-    native.valid_check_resolution = config.r_valid_check_resolution;
-
-    const auto positive = [](double value) { return std::isfinite(value) && value > 0.0; };
-    if (!positive(config.voxel_size) || !positive(native.voxel_size) || native.max_layer < 0 || native.max_layer > 32 ||
-        !positive(std::ldexp(native.voxel_size, -native.max_layer - 2)) || !positive(native.planer_threshold) ||
-        native.max_points_size <= 0 || native.max_cov_points_size <= 0 || native.max_root_points_size <= 0 ||
-        native.update_size_threshold <= 0 || !positive(native.update_inlier_distance_threshold) ||
-        native.lru_capacity <= 0 || native.ransac_max_iter <= 0 || native.ransac_sample_num < 3 ||
-        !positive(native.ransac_inlier_distance_threshold) ||
-        !std::isfinite(native.ransac_isplane_p_threshold) || native.ransac_isplane_p_threshold <= 0.0 ||
-        native.ransac_isplane_p_threshold >= 1.0 || native.valid_check_max_layer < -1 ||
-        native.valid_check_min_points_size < 3 || native.valid_check_resolution <= 0 ||
-        native.valid_check_resolution > 1000000 || native.reinit_size_vec.empty())
-    {
-        throw std::invalid_argument("invalid mapping/r_voxelmap parameters or common voxel size/layer parameters");
-    }
-    int previous = 0;
-    for (const int value : native.reinit_size_vec)
-    {
-        if (value <= previous)
-        {
-            throw std::invalid_argument("mapping/r_voxelmap_reinit_size_vec must contain increasing positive values");
+        case MapType::IKDTree:
+        case MapType::IVox:
+            if (!ValidNearestMaxRange(config.nearest_max_range))
+            {
+                throw std::invalid_argument(
+                    "mapping/nearest_max_range must be positive and finite in metres, with a finite nonzero square");
+            }
+            break;
+        case MapType::OctVox:
+            if (config.local_window_enabled)
+            {
+                throw std::invalid_argument(
+                    "mapping/local_window_en is not supported by Super-LIO OctVox; it only owns capacity/LRU eviction");
+            }
+            break;
+        case MapType::RVoxelMap:
+            static_cast<void>(backend_r_voxelmap::MakeConfig(config));
+            if (config.local_window_enabled)
+                throw std::invalid_argument(
+                    "mapping/local_window_en is not supported by R-VoxelMap; it uses native LRU eviction");
+            break;
+        case MapType::HVox:
+            backend_hvox::ValidateConfig(config);
+            break;
+        case MapType::IOctree:
+            backend_i_octree::ValidateConfig(config);
+            break;
+        case MapType::IGLIOPlane:
+            backend_ig_lio::ValidateConfig(config);
+            break;
+        case MapType::BIEVR: {
+            // 原生构造函数检查高度图参数，验证通过后才允许释放旧图。
+            bievr_native::Map validated(backend_bievr::MakeConfig(config));
+            break;
         }
-        previous = value;
+        case MapType::VoxelMap:
+        case MapType::VoxelMapPlus:
+        case MapType::C3PVoxelMap:
+            break;
     }
-    native.layer_point_size = config.layer_point_size;
-    const std::size_t layers = static_cast<std::size_t>(native.max_layer) + 1;
-    if (native.layer_point_size.empty()) native.layer_point_size.assign(layers, 5);
-    else if (native.layer_point_size.size() < layers) native.layer_point_size.resize(layers, native.layer_point_size.back());
-    if (std::any_of(native.layer_point_size.begin(), native.layer_point_size.end(), [](int n) { return n < 2; }))
-    {
-        throw std::invalid_argument("mapping/layer_point_size entries for R-VoxelMap must be at least 2");
-    }
-    return native;
 }
 
-std::vector<r_voxelmap_ns::pointWithCov> ToRVoxelPoints(const MapPointList &points)
+/** @brief 两种 PV 点类型的协方差字段顺序不同，按名称分别复制雷达系和世界系的值。 */
+template <typename NativePoint>
+std::vector<NativePoint> ToVoxelPoints(const MapPointList &points)
 {
-    std::vector<r_voxelmap_ns::pointWithCov> native;
-    native.reserve(points.size());
-    for (const MapPoint &point : points) native.push_back({point.point_world, point.cov_world});
-    return native;
+    std::vector<NativePoint> result;
+    result.reserve(points.size());
+    for (const auto &point : points)
+    {
+        auto &native       = result.emplace_back();
+        native.point_lidar = point.point_lidar;
+        native.point_world = point.point_world;
+        native.cov_lidar   = point.cov_lidar;
+        native.cov_world   = point.cov_world;
+    }
+    return result;
 }
 }  // namespace
-/**
- * @brief Parses a configured local-map backend name.
- * @param name Backend name; an empty name selects the original VoxelMap.
- * @return The selected backend type.
- * @throws std::invalid_argument If @p name is not recognized.
- */
-MapType ParseMapType(const std::string &name)
+
+MapManager::MapManager() = default;
+
+/** @brief 使用指定的后端配置构造空地图。 */
+MapManager::MapManager(const MapManagerConfig &config)
 {
-    if (name.empty())
-    {
-        return MapType::VoxelMap;
-    }
-
-    if (name == "voxelmap" || name == "voxel_map" || name == "voxel")
-    {
-        return MapType::VoxelMap;
-    }
-    if (name == "voxelmap_plus" || name == "voxel_map_plus" || name == "plus")
-    {
-        return MapType::VoxelMapPlus;
-    }
-    if (name == "ikdtree" || name == "ikd_tree" || name == "ikd-tree")
-    {
-        return MapType::IKDTree;
-    }
-    if (name == "ivox" || name == "ivox3d")
-    {
-        return MapType::IVox;
-    }
-    if (name == "c3p_voxelmap" || name == "c3p-voxelmap" || name == "c3p")
-    {
-        return MapType::C3PVoxelMap;
-    }
-    if (name == "octvox" || name == "oct_vox" || name == "oct-vox")
-    {
-        return MapType::OctVox;
-    }
-    if (name == "r_voxelmap" || name == "r_voxel_map" || name == "r-voxelmap")
-    {
-        return MapType::RVoxelMap;
-    }
-    if (name == "hvox" || name == "h_vox" || name == "h-vox")
-    {
-        return MapType::HVox;
-    }
-    if (name == "i_octree" || name == "ioctree" || name == "i-octree")
-    {
-        return MapType::IOctree;
-    }
-    if (name == "ig_lio_plane" || name == "ig-lio-plane")
-    {
-        return MapType::IGLIOPlane;
-    }
-
-    if (name == "bievr") return MapType::BIEVR;
-
-    throw std::invalid_argument("unknown mapping/map_type: " + name);
+    configure(config);
 }
 
-/**
- * @brief Returns the canonical configuration name of a backend.
- * @param type Backend type to name.
- * @return Stable configuration string for @p type.
- */
-const char *MapTypeName(const MapType type)
+/** @brief 释放由管理器持有的所有原生节点。 */
+MapManager::~MapManager()
 {
-    switch (type)
+    clear();
+}
+
+/** @brief 检查新配置，重置旧图后再写入原生参数并创建后端。 */
+void MapManager::configure(const MapManagerConfig &config)
+{
+    ValidateBackendConfig(config);
+    if (initialized_) clear();
+
+    config_                                  = config;
+    voxel_map_plus_ns::update_size_threshold = config_.plus_update_size_threshold;
+    voxel_map_plus_ns::max_points_size       = config_.max_points_size;
+    voxel_map_plus_ns::voxel_size            = config_.voxel_size;
+    voxel_map_plus_ns::planer_threshold      = config_.plane_threshold;
+    voxel_map_plus_ns::sigma_num             = static_cast<int>(config_.sigma_num);
+    voxel_map_plus_ns::quater_length         = config_.voxel_size / 4.0;
+    ResetBackendStorage();
+    ++revision_;
+}
+
+const MapManagerConfig &MapManager::config() const
+{
+    return config_;
+}
+
+MapType MapManager::type() const
+{
+    return config_.type;
+}
+
+bool MapManager::initialized() const
+{
+    return initialized_;
+}
+
+bool MapManager::supports_selected_backend() const
+{
+    return IsSupportedMapType(config_.type);
+}
+
+/** @brief 在任何输出或地图状态变化前拒绝未实现的后端。 */
+void MapManager::require_supported_backend() const
+{
+    if (!supports_selected_backend())
+    {
+        throw std::runtime_error(std::string("map backend '") + MapTypeName(config_.type) + "' is not enabled");
+    }
+}
+
+/** @brief 清空原生存储、快照与窗口，使依赖旧修订号的观测缓存失效。 */
+void MapManager::clear()
+{
+    for (auto &entry : voxel_map_)
+    {
+        delete entry.second;
+    }
+    voxel_map_.clear();
+
+    for (auto &entry : voxel_map_plus_)
+    {
+        delete entry.second;
+    }
+    voxel_map_plus_.clear();
+
+    for (auto &entry : c3p_voxel_map_)
+    {
+        delete entry.second;
+    }
+    c3p_voxel_map_.clear();
+    c3p_plane_map_.clear();
+    c3p_merged_table_.clear();
+
+    ivox_.reset();
+    ikd_tree_.reset();
+    octvox_.reset();
+    r_voxelmap_.reset();
+    hvox_.reset();
+    i_octree_.reset();
+    igLio_.reset();
+    bievr_.reset();
+
+    map_points_.clear();
+    initialized_ = false;
+    window_      = MapWindow();
+    ++revision_;
+}
+
+/** @brief 用整批点重建地图。支持先构建再替换的后端只有在新图就绪后才清旧图。 */
+void MapManager::initialize(const MapPointList &points, const MapUpdateContext &context)
+{
+    require_supported_backend();
+
+    // clear 会重置成员指针，参数引用的是指针本身，替换图由局部变量独占。
+    const auto replace = [this](auto &slot, auto replacement) {
+        clear();
+        slot         = std::move(replacement);
+        initialized_ = true;
+        ++revision_;
+    };
+
+    switch (config_.type)
     {
         case MapType::VoxelMap:
-            return "voxelmap";
+            return initialize_voxel_map(points);
         case MapType::VoxelMapPlus:
-            return "voxelmap_plus";
+            return initialize_voxel_map_plus(points);
         case MapType::IKDTree:
-            return "ikdtree";
         case MapType::IVox:
-            return "ivox";
+            return initialize_point_backend(points);
         case MapType::C3PVoxelMap:
-            return "c3p_voxelmap";
+            return initialize_c3p(points);
         case MapType::OctVox:
-            return "octvox";
+            clear();
+            ResetBackendStorage();
+            update_octvox(points);
+            initialized_ = true;
+            return;
         case MapType::RVoxelMap:
-            return "r_voxelmap";
+            clear();
+            ResetBackendStorage();
+            backend_r_voxelmap::Insert(*r_voxelmap_, points, true);
+            initialized_ = true;
+            return;
         case MapType::HVox:
-            return "hvox";
+            return WriteHVox(points, context, true);
         case MapType::IOctree:
-            return "i_octree";
+            return replace(i_octree_, backend_i_octree::Build(config_, points));
         case MapType::IGLIOPlane:
-            return "ig_lio_plane";
+            return replace(igLio_, backend_ig_lio::Build(config_, points));
         case MapType::BIEVR:
-            return "bievr";
+            return replace(bievr_, backend_bievr::Build(config_, points, context));
     }
-    return "unknown";
+}
+
+/** @brief iG-LIO 与 BIEVR 先检查整批参数，写入中途的异常可能只完成部分更新。 */
+template <typename Update>
+void MapManager::UpdateWithRevision(Update &&apply)
+{
+    try
+    {
+        apply();
+    } catch (const std::invalid_argument &)
+    {
+        throw;  // 参数预检失败，旧图和修订号均有效。
+    } catch (...)
+    {
+        ++revision_;  // 即使只写了部分点，也要让依赖旧修订号的缓存失效。
+        throw;
+    }
+    ++revision_;
+}
+
+/** @brief 增量写图。首次调用和 clear 后的第一批点统一走初始化路径。 */
+void MapManager::update(const MapPointList &points, std::uint32_t frame_number, const MapUpdateContext &context)
+{
+    if (!initialized_) return initialize(points, context);
+    require_supported_backend();
+
+    switch (config_.type)
+    {
+        case MapType::VoxelMap:
+            return update_voxel_map(points);
+        case MapType::VoxelMapPlus:
+            return update_voxel_map_plus(points);
+        case MapType::IKDTree:
+        case MapType::IVox:
+            return UpdatePointBackend(points);
+        case MapType::C3PVoxelMap:
+            return update_c3p(points, frame_number);
+        case MapType::OctVox:
+            return update_octvox(points);
+        case MapType::RVoxelMap:
+            return backend_r_voxelmap::Insert(*r_voxelmap_, points, false);
+        case MapType::HVox:
+            return WriteHVox(points, context, false);
+        case MapType::IOctree:
+            if (!i_octree_) return initialize(points, context);
+            backend_i_octree::Update(*i_octree_, config_, points);
+            ++revision_;
+            return;
+        case MapType::IGLIOPlane:
+            if (!igLio_) return initialize(points, context);
+            return UpdateWithRevision([&] { backend_ig_lio::Update(*igLio_, points); });
+        case MapType::BIEVR:
+            if (!bievr_) return initialize(points, context);
+            return UpdateWithRevision([&] { backend_bievr::Update(*bievr_, points, context); });
+    }
+}
+
+/** @brief 在决定是否清除旧图前，检查整批点和原生移动盒所需的 IMU 位置。 */
+void MapManager::WriteHVox(const MapPointList &points, const MapUpdateContext &context, bool isInitial)
+{
+    auto cloud = backend_hvox::PrepareCloud(points, context, config_);
+    if (isInitial)
+    {
+        clear();
+        ResetBackendStorage();
+    }
+    hvox_->UpdateVoxelMap(cloud, *context.imu_position_world, config_.hvox_max_distance, true);
+    initialized_ = true;
+    ++revision_;
+}
+
+/** @brief 查询选中的后端并填写公共匹配及未匹配世界点。 */
+void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+{
+    search(points, matches, non_match, nullptr);
+}
+
+/** @brief 分发公共点面查询，仅 i-Octree 消费逐点诊断槽。 */
+void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
+                        IOctreeQueryDiagnostics *iOctreeDiagnostics)
+{
+    // 高度观测有专用接口，误用时不能清空调用者已有的输出。
+    if (config_.type == MapType::BIEVR)
+        throw std::logic_error("BIEVR requires typed height observations, not PlaneMatch");
+    require_supported_backend();
+    matches.clear();
+    non_match.clear();
+    matches.reserve(points.size());
+
+    switch (config_.type)
+    {
+        case MapType::VoxelMap: {
+            std::vector<voxel_map_ns::ptpl> nativeMatches;
+            std::vector<V3D> nativeNonMatch;
+            search(ToVoxelPoints<voxel_map_ns::pointWithCov>(points), nativeMatches, nativeNonMatch);
+            for (const auto &match : nativeMatches) matches.emplace_back(FromVoxelMatch(match));
+            non_match = std::move(nativeNonMatch);
+            return;
+        }
+        case MapType::VoxelMapPlus: {
+            std::vector<voxel_map_plus_ns::ptpl> nativeMatches;
+            std::vector<V3D> nativeNonMatch;
+            search(ToVoxelPoints<voxel_map_plus_ns::pointWithCov>(points), nativeMatches, nativeNonMatch);
+            for (const auto &match : nativeMatches) matches.emplace_back(FromVoxelPlusMatch(match));
+            non_match = std::move(nativeNonMatch);
+            return;
+        }
+        case MapType::IKDTree:
+            return search_ikd_tree(points, matches, non_match);
+        case MapType::IVox:
+            return search_ivox(points, matches, non_match);
+        case MapType::C3PVoxelMap:
+            return search_c3p(points, matches, non_match);
+        case MapType::OctVox:
+            return search_octvox(points, matches, non_match);
+        case MapType::RVoxelMap:
+            return backend_r_voxelmap::Search(r_voxelmap_.get(), config_, points, matches, non_match);
+        case MapType::HVox:
+            return backend_hvox::Search(hvox_.get(), config_, points, matches, non_match);
+        case MapType::IOctree:
+            return backend_i_octree::Search(i_octree_.get(), config_, points, matches, non_match, iOctreeDiagnostics);
+        case MapType::IGLIOPlane:
+            return backend_ig_lio::Search(igLio_.get(), config_, points, matches, non_match);
+        case MapType::BIEVR:
+            return;  // 入口已拒绝，BIEVR 只接受 FindBievrHeight。
+    }
+}
+
+/** @brief VoxelMap 原生查询保留平面协方差，供对应观测直接使用。 */
+void MapManager::search(const std::vector<voxel_map_ns::pointWithCov> &points, std::vector<voxel_map_ns::ptpl> &matches,
+                        std::vector<V3D> &non_match)
+{
+    require_supported_backend();
+    if (config_.type != MapType::VoxelMap)
+    {
+        throw std::logic_error("VoxelMap points passed to a non-VoxelMap backend");
+    }
+    voxel_map_ns::BuildResidualListOMP(voxel_map_, config_.voxel_size, config_.sigma_num, config_.max_layer, points,
+                                       matches, non_match);
+}
+
+/** @brief VoxelMap++ 原生查询保留未归一化的方向和原生残差。 */
+void MapManager::search(const std::vector<voxel_map_plus_ns::pointWithCov> &points,
+                        std::vector<voxel_map_plus_ns::ptpl> &matches, std::vector<V3D> &non_match)
+{
+    require_supported_backend();
+    if (config_.type != MapType::VoxelMapPlus)
+    {
+        throw std::logic_error("VoxelMap++ points passed to a non-VoxelMap++ backend");
+    }
+    voxel_map_plus_ns::BuildResidualListOMP(voxel_map_plus_, points, matches, non_match);
 }
 
 /** @brief 按当前地图查询高度与世界梯度；结果按值返回，不跨更新保存体素指针。 */
@@ -312,133 +453,8 @@ bool MapManager::FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neigh
     return true;
 }
 
-/** @brief Constructs an unconfigured map manager. */
-MapManager::MapManager() = default;
-
-/**
- * @brief Constructs and configures a map manager.
- * @param config Backend and map-maintenance configuration.
- */
-MapManager::MapManager(const MapManagerConfig &config)
-{
-    configure(config);
-}
-
-/** @brief Releases all backend-owned map data. */
-MapManager::~MapManager()
-{
-    clear();
-}
-
-/**
- * @brief Applies configuration and resets any initialized map.
- * @param config Backend and map-maintenance configuration.
- */
-void MapManager::configure(const MapManagerConfig &config)
-{
-    if ((config.type == MapType::IKDTree || config.type == MapType::IVox) &&
-        !ValidNearestMaxRange(config.nearest_max_range))
-    {
-        throw std::invalid_argument(
-            "mapping/nearest_max_range must be positive and finite in metres, with a finite nonzero square");
-    }
-    if (config.type == MapType::RVoxelMap)
-    {
-        static_cast<void>(MakeRVoxelConfig(config));
-    }
-    if (config.type == MapType::HVox) ValidateHVoxConfig(config);
-    if (config.type == MapType::IOctree)
-    {
-        backend_i_octree::ValidateConfig(config);
-    }
-    if (config.type == MapType::IGLIOPlane)
-    {
-        backend_ig_lio::ValidateConfig(config);
-    }
-    if (config.type == MapType::OctVox && config.local_window_enabled)
-    {
-        throw std::invalid_argument(
-            "mapping/local_window_en is not supported by Super-LIO OctVox; it only owns capacity/LRU eviction");
-    }
-    if (config.type == MapType::RVoxelMap && config.local_window_enabled)
-    {
-        throw std::invalid_argument("mapping/local_window_en is not supported by R-VoxelMap; it uses native LRU eviction");
-    }
-
-    if (config.type == MapType::BIEVR)
-    {
-        bievr_native::Map validated(backend_bievr::MakeConfig(config));
-    }
-
-    if (initialized_)
-    {
-        clear();
-    }
-
-    config_                                  = config;
-    voxel_map_plus_ns::update_size_threshold = config_.plus_update_size_threshold;
-    voxel_map_plus_ns::max_points_size       = config_.max_points_size;
-    voxel_map_plus_ns::voxel_size            = config_.voxel_size;
-    voxel_map_plus_ns::planer_threshold      = config_.plane_threshold;
-    voxel_map_plus_ns::sigma_num             = static_cast<int>(config_.sigma_num);
-    voxel_map_plus_ns::quater_length         = config_.voxel_size / 4.0;
-    configure_point_backends();
-    ++revision_;
-}
-
-/**
- * @brief Returns the active backend configuration.
- * @return Current manager configuration.
- */
-const MapManagerConfig &MapManager::config() const
-{
-    return config_;
-}
-
-/**
- * @brief Returns the selected backend type.
- * @return Active backend type.
- */
-MapType MapManager::type() const
-{
-    return config_.type;
-}
-
-/**
- * @brief Reports whether a map has been initialized.
- * @return True after at least one point batch initialized the backend.
- */
-bool MapManager::initialized() const
-{
-    return initialized_;
-}
-
-/**
- * @brief Checks whether the selected backend is supported.
- * @return True when the backend has an implementation in this package.
- */
-bool MapManager::supports_selected_backend() const
-{
-    return config_.type == MapType::VoxelMap || config_.type == MapType::VoxelMapPlus ||
-           config_.type == MapType::IKDTree || config_.type == MapType::IVox || config_.type == MapType::C3PVoxelMap ||
-           config_.type == MapType::OctVox || config_.type == MapType::RVoxelMap || config_.type == MapType::HVox ||
-           config_.type == MapType::IOctree || config_.type == MapType::IGLIOPlane || config_.type == MapType::BIEVR;
-}
-
-/**
- * @brief Throws when the selected backend is unsupported.
- * @throws std::runtime_error If no implementation handles the configured type.
- */
-void MapManager::require_supported_backend() const
-{
-    if (!supports_selected_backend())
-    {
-        throw std::runtime_error(std::string("map backend '") + MapTypeName(config_.type) + "' is not enabled");
-    }
-}
-
-/** @brief Creates or resets the selected point-map backend. */
-void MapManager::configure_point_backends()
+/** @brief 重置由智能指针管理的后端，只创建当前配置所选的实例。 */
+void MapManager::ResetBackendStorage()
 {
     ikd_tree_.reset();
     ivox_.reset();
@@ -459,8 +475,8 @@ void MapManager::configure_point_backends()
     else if (config_.type == MapType::IVox)
     {
         IVoxBackend::Options options;
-        options.resolution_ = static_cast<float>(config_.ivox_resolution);
-        options.capacity_   = std::max<std::size_t>(config_.ivox_capacity, 1);
+        options.resolution_    = static_cast<float>(config_.ivox_resolution);
+        options.capacity_      = std::max<std::size_t>(config_.ivox_capacity, 1);
         options.use_optimized_ = config_.ivox_optimized;
         switch (config_.ivox_nearby_type)
         {
@@ -490,14 +506,11 @@ void MapManager::configure_point_backends()
     else if (config_.type == MapType::RVoxelMap)
     {
         r_voxelmap_ = std::make_unique<r_voxelmap_ns::VoxelMap>();
-        r_voxelmap_->init(MakeRVoxelConfig(config_));
+        r_voxelmap_->init(backend_r_voxelmap::MakeConfig(config_));
     }
     else if (config_.type == MapType::HVox)
     {
-        hvox_ = std::make_unique<lio::VoxelMap>(static_cast<float>(config_.hvox_voxel_size));
-        hvox_->SetHierarchyFactor(config_.hvox_hierarchy_factor);
-        hvox_->SetPlanarityThreshold(static_cast<float>(config_.hvox_planarity_threshold));
-        hvox_->SetMapBoxMultiplier(static_cast<float>(config_.hvox_box_multiplier));
+        hvox_ = backend_hvox::Create(config_);
     }
     else if (config_.type == MapType::IOctree)
     {
@@ -513,110 +526,57 @@ void MapManager::configure_point_backends()
     }
 }
 
-/** @brief Clears all backend data, retained points, and window state. */
-void MapManager::clear()
+// -------------------------- ikd-tree 与 iVox --------------------------
+namespace
 {
-    for (auto &entry : voxel_map_)
+/** @brief 先按三轴位置分流，再判断同一体素内是否已有更合适的代表点。 */
+enum class PointInsertion
+{
+    Skip,
+    Downsample,
+    Direct
+};
+
+/** @brief 按世界系坐标到体素中心的距离选择插入方式，距离平方单位为 m²。 */
+PointInsertion SelectInsertion(const PointType &point, const PointVector &neighbors, double leafSize, MapType type)
+{
+    if (neighbors.empty()) return PointInsertion::Downsample;
+
+    const auto centerOf = [leafSize](float value) {
+        return static_cast<float>(std::floor(value / leafSize) * leafSize + 0.5 * leafSize);
+    };
+    PointType center;
+    center.x = centerOf(point.x);
+    center.y = centerOf(point.y);
+    center.z = centerOf(point.z);
+
+    // 原规则要求最近邻在三个轴上都超过半个体素，不能改成任一轴越界。
+    const auto &nearest = neighbors.front();
+    if (std::abs(nearest.x - center.x) > 0.5 * leafSize && std::abs(nearest.y - center.y) > 0.5 * leafSize &&
+        std::abs(nearest.z - center.z) > 0.5 * leafSize)
     {
-        delete entry.second;
+        return PointInsertion::Direct;
     }
-    voxel_map_.clear();
 
-    for (auto &entry : voxel_map_plus_)
+    const auto distanceSquared = [&center](const PointType &p) {
+        const double dx = static_cast<double>(p.x) - center.x;
+        const double dy = static_cast<double>(p.y) - center.y;
+        const double dz = static_cast<double>(p.z) - center.z;
+        return dx * dx + dy * dy + dz * dz;
+    };
+
+    // 只比较前五个近邻。等距时 ikd-tree 接纳候选，iVox 沿用 1e-6 m² 容差。
+    const double threshold = distanceSquared(point) + (type == MapType::IVox ? 1e-6 : 0.0);
+    const auto count       = std::min<std::size_t>(NUM_MATCH_POINTS, neighbors.size());
+    for (std::size_t i = 0; i < count; ++i)
     {
-        delete entry.second;
+        if (distanceSquared(neighbors[i]) < threshold) return PointInsertion::Skip;
     }
-    voxel_map_plus_.clear();
-
-    for (auto &entry : c3p_voxel_map_)
-    {
-        delete entry.second;
-    }
-    c3p_voxel_map_.clear();
-    c3p_plane_map_.clear();
-    c3p_merged_table_.clear();
-
-    ivox_.reset();
-    ikd_tree_.reset();
-    octvox_.reset();
-    r_voxelmap_.reset();
-    hvox_.reset();
-    i_octree_.reset();
-    igLio_.reset();
-    bievr_.reset();
-
-    map_points_.clear();
-    initialized_ = false;
-    window_      = MapWindow();
-    ++revision_;
+    return PointInsertion::Downsample;
 }
+}  // namespace
 
-/**
- * @brief Converts a common point to the VoxelMap representation.
- * @param point Common LiDAR/world point and covariance.
- * @return Native VoxelMap point.
- */
-voxel_map_ns::pointWithCov MapManager::ToVoxelPoint(const MapPoint &point)
-{
-    voxel_map_ns::pointWithCov result;
-    result.point_lidar = point.point_lidar;
-    result.point_world = point.point_world;
-    result.cov_lidar   = point.cov_lidar;
-    result.cov_world   = point.cov_world;
-    return result;
-}
-
-/**
- * @brief Converts a common point to the VoxelMap++ representation.
- * @param point Common LiDAR/world point and covariance.
- * @return Native VoxelMap++ point.
- */
-voxel_map_plus_ns::pointWithCov MapManager::ToVoxelPlusPoint(const MapPoint &point)
-{
-    voxel_map_plus_ns::pointWithCov result;
-    result.point_lidar = point.point_lidar;
-    result.point_world = point.point_world;
-    result.cov_lidar   = point.cov_lidar;
-    result.cov_world   = point.cov_world;
-    return result;
-}
-
-/**
- * @brief Converts a native VoxelMap point to the common representation.
- * @param point Native VoxelMap point.
- * @return Common point with both covariance frames preserved.
- */
-MapPoint MapManager::FromVoxelPoint(const voxel_map_ns::pointWithCov &point)
-{
-    MapPoint result;
-    result.point_lidar = point.point_lidar;
-    result.point_world = point.point_world;
-    result.cov_lidar   = point.cov_lidar;
-    result.cov_world   = point.cov_world;
-    return result;
-}
-
-/**
- * @brief Converts a native VoxelMap++ point to the common representation.
- * @param point Native VoxelMap++ point.
- * @return Common point with both covariance frames preserved.
- */
-MapPoint MapManager::FromVoxelPlusPoint(const voxel_map_plus_ns::pointWithCov &point)
-{
-    MapPoint result;
-    result.point_lidar = point.point_lidar;
-    result.point_world = point.point_world;
-    result.cov_lidar   = point.cov_lidar;
-    result.cov_world   = point.cov_world;
-    return result;
-}
-
-/**
- * @brief Converts world coordinates to the iVox/ikd-tree point type.
- * @param point World-frame position.
- * @param intensity Point intensity to store.
- * @return Native point-map point.
- */
+/** @brief 把世界点转换到原生点图使用的单精度坐标。 */
 PointType MapManager::ToPointType(const V3D &point, const float intensity)
 {
     PointType result;
@@ -627,11 +587,7 @@ PointType MapManager::ToPointType(const V3D &point, const float intensity)
     return result;
 }
 
-/**
- * @brief Converts a point-map point to the common representation.
- * @param point Native world-frame point.
- * @return Common point with its world position populated.
- */
+/** @brief 从原生点图回填世界坐标，供快照和窗口重建使用。 */
 MapPoint MapManager::FromPointType(const PointType &point)
 {
     MapPoint result;
@@ -639,204 +595,7 @@ MapPoint MapManager::FromPointType(const PointType &point)
     return result;
 }
 
-/**
- * @brief Converts a native C3P match to the common contract.
- * @param match Native C3P point-to-plane match.
- * @return Backend-independent match.
- */
-PlaneMatch MapManager::FromC3PMatch(const c3p_map_ns::ptpl &match)
-{
-    PlaneMatch result;
-    result.map_type    = MapType::C3PVoxelMap;
-    result.point       = match.point;
-    result.point_world = match.point_world;
-    result.normal      = match.normal;
-    result.center      = match.center;
-    result.plane_cov   = match.plane_cov;
-    result.point_cov   = match.point_cov;
-    result.omega       = match.normal;
-    result.omega_norm  = match.normal.norm();
-    result.d           = match.d;
-    result.distance    = match.normal.dot(match.point_world) + match.d;
-    result.layer       = match.layer;
-    return result;
-}
-
-/** @brief 调用共享 helper 按指定点图后端拟合平面。 */
-bool MapManager::fit_point_plane(const MapPoint &query, const PointVector &neighbors, PlaneMatch &match,
-                                 const MapType backend) const
-{
-    return backend_point_plane::FitPointPlane(query, neighbors, config_, backend, match);
-}
-
-/**
- * @brief Initializes the selected backend from common map points.
- * @param points Initial points in LiDAR and world frames.
- * @throws std::logic_error If the selected backend cannot be initialized.
- */
-void MapManager::initialize(const MapPointList &points, const MapUpdateContext &context)
-{
-    require_supported_backend();
-    if (config_.type == MapType::VoxelMap)
-    {
-        std::vector<voxel_map_ns::pointWithCov> native_points;
-        native_points.reserve(points.size());
-        for (const auto &point : points)
-        {
-            native_points.emplace_back(ToVoxelPoint(point));
-        }
-        initialize_voxel_map(native_points);
-    }
-    else if (config_.type == MapType::VoxelMapPlus)
-    {
-        std::vector<voxel_map_plus_ns::pointWithCov> native_points;
-        native_points.reserve(points.size());
-        for (const auto &point : points)
-        {
-            native_points.emplace_back(ToVoxelPlusPoint(point));
-        }
-        initialize_voxel_map_plus(native_points);
-    }
-    else if (config_.type == MapType::C3PVoxelMap)
-    {
-        initialize_c3p(points);
-    }
-    else if (config_.type == MapType::OctVox)
-    {
-        initialize_octvox(points);
-    }
-    else if (config_.type == MapType::RVoxelMap)
-    {
-        initialize_r_voxelmap(points);
-    }
-    else if (config_.type == MapType::HVox)
-    {
-        initialize_hvox(points, context);
-    }
-    else if (config_.type == MapType::IOctree)
-    {
-        initialize_i_octree(points);
-    }
-    else if (config_.type == MapType::IGLIOPlane)
-    {
-        InitializeIGLio(points);
-    }
-    else if (config_.type == MapType::BIEVR)
-    {
-        auto replacement = backend_bievr::Build(config_, points, context);
-        clear();
-        bievr_       = std::move(replacement);
-        initialized_ = true;
-        ++revision_;
-    }
-    else
-    {
-        initialize_point_backend(points);
-    }
-}
-
-/** @brief 先构建替换树，再按 facade 原顺序清图并提交状态。 */
-void MapManager::initialize_i_octree(const MapPointList &points)
-{
-    auto replacement = backend_i_octree::Build(config_, points);
-    clear();
-    i_octree_ = std::move(replacement);
-    initialized_ = true;
-    ++revision_;
-}
-
-/** @brief 更新现有 i-Octree；仅成功后递增地图 revision。 */
-void MapManager::update_i_octree(const MapPointList &points)
-{
-    if (!initialized_ || !i_octree_)
-    {
-        initialize_i_octree(points);
-        return;
-    }
-    backend_i_octree::Update(*i_octree_, config_, points);
-    ++revision_;
-}
-
-/** @brief 完整构建替换地图后再清旧图，参数域拒绝不破坏已有地图。 */
-void MapManager::InitializeIGLio(const MapPointList &points)
-{
-    auto replacement = backend_ig_lio::Build(config_, points);
-    clear();
-    igLio_       = std::move(replacement);
-    initialized_ = true;
-    ++revision_;
-}
-
-/** @brief 更新 iG-LIO 批次；资源异常可能部分提交，递增 revision 后向上传播。 */
-void MapManager::UpdateIGLio(const MapPointList &points)
-{
-    if (!initialized_ || !igLio_)
-    {
-        InitializeIGLio(points);
-        return;
-    }
-    try
-    {
-        backend_ig_lio::Update(*igLio_, points);
-    } catch (const std::invalid_argument &)
-    {
-        throw;  // 全批输入预检发生在任何地图修改前。
-    } catch (...)
-    {
-        ++revision_;  // 保守使缓存失效，不能把资源异常当成整批未发生。
-        throw;
-    }
-    ++revision_;
-}
-
-void MapManager::initialize_hvox(const MapPointList &points, const MapUpdateContext &context)
-{
-    ValidateHVoxUpdate(points, context, config_);  // Before destroying an existing map.
-    auto cloud = ToHVoxCloud(points);
-    clear();
-    configure_point_backends();
-    hvox_->UpdateVoxelMap(cloud, *context.imu_position_world, config_.hvox_max_distance, true);
-    initialized_ = true;
-    ++revision_;
-}
-
-void MapManager::update_hvox(const MapPointList &points, const MapUpdateContext &context)
-{
-    ValidateHVoxUpdate(points, context, config_);  // Never mutate the map on rejected input.
-    if (!initialized_)
-    {
-        initialize_hvox(points, context);
-        return;
-    }
-    hvox_->UpdateVoxelMap(ToHVoxCloud(points), *context.imu_position_world, config_.hvox_max_distance, true);
-    ++revision_;
-}
-
-void MapManager::initialize_r_voxelmap(const MapPointList &points)
-{
-    clear();
-    configure_point_backends();
-    r_voxelmap_->build(ToRVoxelPoints(points));
-    r_voxelmap_->lru_cache_update();
-    initialized_ = true;
-}
-
-void MapManager::update_r_voxelmap(const MapPointList &points)
-{
-    if (!initialized_)
-    {
-        initialize_r_voxelmap(points);
-        return;
-    }
-    r_voxelmap_->update(ToRVoxelPoints(points));
-    r_voxelmap_->lru_cache_update();
-}
-
-/**
- * @brief Initializes ikd-tree or iVox from common points.
- * @param points Initial world-frame points.
- * @throws std::logic_error If a non-point backend is selected.
- */
+/** @brief 从同一批世界点构建 ikd-tree 或 iVox。 */
 void MapManager::initialize_point_backend(const MapPointList &points)
 {
     if (config_.type != MapType::IKDTree && config_.type != MapType::IVox)
@@ -845,7 +604,7 @@ void MapManager::initialize_point_backend(const MapPointList &points)
     }
 
     clear();
-    configure_point_backends();
+    ResetBackendStorage();
 
     PointVector native_points;
     native_points.reserve(points.size());
@@ -870,563 +629,163 @@ void MapManager::initialize_point_backend(const MapPointList &points)
     initialized_ = true;
 }
 
-/**
- * @brief Initializes the C3P-VoxelMap backend.
- * @param points Initial points and world-frame covariances.
- * @throws std::logic_error If C3P-VoxelMap is not selected.
- */
-void MapManager::initialize_c3p(const MapPointList &points)
+/** @brief 整批先查旧图再插入，按降采样候选、直接插入候选的顺序更新快照。 */
+void MapManager::UpdatePointBackend(const MapPointList &points)
 {
-    if (config_.type != MapType::C3PVoxelMap)
-    {
-        throw std::logic_error("C3P initialization requested for a non-C3P backend");
-    }
+    const bool isIkd = config_.type == MapType::IKDTree;
+    if (isIkd ? !ikd_tree_ : !ivox_) ResetBackendStorage();
 
-    clear();
-
-    std::vector<c3p_map_ns::pointWithCov> native_points;
-    native_points.reserve(points.size());
+    PointVector downsample;
+    PointVector direct;
+    downsample.reserve(points.size());
+    direct.reserve(points.size());
+    const double leafSize  = std::max(config_.point_map_downsample_size, 1e-6);
+    const int cntNeighbors = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
     for (const auto &point : points)
     {
-        c3p_map_ns::pointWithCov native_point;
-        native_point.point       = point.point_world;
-        native_point.point_world = point.point_world;
-        native_point.cov         = point.cov_world;
-        native_points.emplace_back(native_point);
+        const PointType world = ToPointType(point.point_world);
+        PointVector neighbors;
+        if (isIkd)
+        {
+            // 整树重建时 validnum() 可能暂不可用，直接查询原生近邻。
+            std::vector<float> distances;
+            ikd_tree_->Nearest_Search(world, cntNeighbors, neighbors, distances);
+        }
+        else if (!ivox_->GetClosestPoint(world, neighbors, cntNeighbors, config_.nearest_max_range))
+        {
+            neighbors.clear();
+        }
+
+        switch (SelectInsertion(world, neighbors, leafSize, config_.type))
+        {
+            case PointInsertion::Downsample:
+                downsample.emplace_back(world);
+                break;
+            case PointInsertion::Direct:
+                direct.emplace_back(world);
+                break;
+            case PointInsertion::Skip:
+                break;
+        }
     }
 
-    std::vector<int> layer_point_size = config_.layer_point_size;
-    const std::size_t required_layers = static_cast<std::size_t>(std::max(0, config_.max_layer) + 1);
-    if (layer_point_size.empty())
+    // ikd-tree 的第二批关闭原生降采样，iVox 只区分插入顺序。
+    if (isIkd)
     {
-        layer_point_size.assign(required_layers, 5);
+        ikd_tree_->Add_Points(downsample, true);
+        ikd_tree_->Add_Points(direct, false);
     }
-    else if (layer_point_size.size() < required_layers)
+    else
     {
-        layer_point_size.resize(required_layers, layer_point_size.back());
+        ivox_->AddPoints(downsample);
+        ivox_->AddPoints(direct);
     }
+    for (const auto &point : downsample) map_points_.emplace_back(FromPointType(point));
+    for (const auto &point : direct) map_points_.emplace_back(FromPointType(point));
+}
 
-    c3p_map_ns::buildVoxelMap(config_.c3p_enable_voxel_merging, native_points, static_cast<float>(config_.voxel_size),
-                              config_.max_layer, layer_point_size, static_cast<float>(config_.plane_threshold),
-                              c3p_voxel_map_, c3p_plane_map_, c3p_merged_table_, config_.c3p_merge_theta_thresh,
-                              config_.c3p_merge_dist_thresh, config_.c3p_merge_cov_min_eigen_val_thresh,
-                              config_.c3p_merge_x_coord_diff_thresh, config_.c3p_merge_y_coord_diff_thresh);
+/** @brief ikd-tree 用第五邻点的平方距离检查半径，保留等于边界的点。 */
+void MapManager::search_ikd_tree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+{
+    non_match.reserve(points.size());
 
+    const int nearest_count        = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
+    const double max_range_squared = config_.nearest_max_range * config_.nearest_max_range;
+    for (const auto &point : points)
+    {
+        PointVector neighbors;
+        std::vector<float> point_search_sq_dist;
+        // 原生查询可处理空树，并在整树重建的临界区等待。
+        if (ikd_tree_)
+        {
+            ikd_tree_->Nearest_Search(ToPointType(point.point_world), nearest_count, neighbors, point_search_sq_dist);
+        }
+
+        if (neighbors.size() < NUM_MATCH_POINTS || (point_search_sq_dist.size() >= NUM_MATCH_POINTS &&
+                                                    point_search_sq_dist[NUM_MATCH_POINTS - 1] > max_range_squared))
+        {
+            non_match.emplace_back(point.point_world);
+            continue;
+        }
+
+        PlaneMatch match;
+        if (backend_point_plane::FitPointPlane(point, neighbors, config_, MapType::IKDTree, match))
+        {
+            matches.emplace_back(match);
+        }
+        else
+        {
+            non_match.emplace_back(point.point_world);
+        }
+    }
+}
+
+/** @brief iVox 在配置的格域内按严格半径查询，再拟合公共点面。 */
+void MapManager::search_ivox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+{
+    non_match.reserve(points.size());
+
+    const int nearest_count = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
+    for (const auto &point : points)
+    {
+        PointVector neighbors;
+        const bool found = ivox_ && ivox_->GetClosestPoint(ToPointType(point.point_world), neighbors, nearest_count,
+                                                           config_.nearest_max_range);
+        PlaneMatch match;
+        if (found && backend_point_plane::FitPointPlane(point, neighbors, config_, MapType::IVox, match))
+        {
+            matches.emplace_back(match);
+        }
+        else
+        {
+            non_match.emplace_back(point.point_world);
+        }
+    }
+}
+
+// -------------------------- VoxelMap 与 VoxelMap++ --------------------------
+
+/** @brief 两种 PV 地图均保留原始双精度点用于快照，原生建图只读转换后的副本。 */
+void MapManager::initialize_voxel_map(const MapPointList &points)
+{
+    const auto native = ToVoxelPoints<voxel_map_ns::pointWithCov>(points);
+    clear();
+    voxel_map_ns::buildVoxelMap(native, config_.voxel_size, config_.max_layer, config_.layer_point_size,
+                                config_.max_points_size, config_.max_cov_points_size, config_.plane_threshold,
+                                voxel_map_);
     map_points_  = points;
     initialized_ = true;
 }
 
-/**
- * @brief Synchronizes the retained snapshot from OctVox's native sub-voxel map.
- */
-void MapManager::refresh_octvox_snapshot()
+/** @brief VoxelMap++ 由原生构建函数读取配置阶段写入的参数。 */
+void MapManager::initialize_voxel_map_plus(const MapPointList &points)
 {
-    map_points_.clear();
-    if (!octvox_)
-    {
-        return;
-    }
-
-    const OctVoxBackend::Points native_points = octvox_->points();
-    map_points_.reserve(native_points.size());
-    for (const OctVoxPoint &point : native_points)
-    {
-        MapPoint map_point;
-        map_point.point_world = V3D(point.x(), point.y(), point.z());
-        map_points_.emplace_back(map_point);
-    }
-}
-
-/**
- * @brief Initializes Super-LIO's native OctVox backend.
- * @param points Initial world-frame points.
- * @throws std::logic_error If OctVox is not selected.
- */
-void MapManager::initialize_octvox(const MapPointList &points)
-{
-    if (config_.type != MapType::OctVox)
-    {
-        throw std::logic_error("OctVox initialization requested for a non-OctVox backend");
-    }
-
+    const auto native = ToVoxelPoints<voxel_map_plus_ns::pointWithCov>(points);
     clear();
-    configure_point_backends();
-
-    OctVoxBackend::Points native_points;
-    native_points.reserve(points.size());
-    for (const MapPoint &point : points)
-    {
-        native_points.emplace_back(point.point_world.cast<float>());
-    }
-    if (octvox_ && !native_points.empty())
-    {
-        octvox_->insert(native_points);
-    }
-
-    refresh_octvox_snapshot();
+    voxel_map_plus_ns::BuildVoxelMap(native, voxel_map_plus_);
+    map_points_  = points;
     initialized_ = true;
 }
 
-/**
- * @brief Initializes VoxelMap from native points.
- * @param points Native VoxelMap points.
- * @throws std::logic_error If VoxelMap is not selected.
- */
-void MapManager::initialize_voxel_map(const std::vector<voxel_map_ns::pointWithCov> &points)
+/** @brief 原生 VoxelMap 写入完成后按输入顺序追加快照。 */
+void MapManager::update_voxel_map(const MapPointList &points)
 {
-    require_supported_backend();
-    if (config_.type != MapType::VoxelMap)
-    {
-        throw std::logic_error("VoxelMap points passed to a non-VoxelMap backend");
-    }
-    clear();
-    voxel_map_ns::buildVoxelMap(points, config_.voxel_size, config_.max_layer, config_.layer_point_size,
-                                config_.max_points_size, config_.max_cov_points_size, config_.plane_threshold,
-                                voxel_map_);
-    map_points_.reserve(points.size());
-    for (const auto &point : points)
-    {
-        map_points_.emplace_back(FromVoxelPoint(point));
-    }
-    initialized_ = true;
-}
-
-/**
- * @brief Initializes VoxelMap++ from native points.
- * @param points Native VoxelMap++ points.
- * @throws std::logic_error If VoxelMap++ is not selected.
- */
-void MapManager::initialize_voxel_map_plus(const std::vector<voxel_map_plus_ns::pointWithCov> &points)
-{
-    require_supported_backend();
-    if (config_.type != MapType::VoxelMapPlus)
-    {
-        throw std::logic_error("VoxelMap++ points passed to a non-VoxelMap++ backend");
-    }
-    clear();
-    voxel_map_plus_ns::BuildVoxelMap(points, voxel_map_plus_);
-    map_points_.reserve(points.size());
-    for (const auto &point : points)
-    {
-        map_points_.emplace_back(FromVoxelPlusPoint(point));
-    }
-    initialized_ = true;
-}
-
-/**
- * @brief Inserts a frame of common points into the selected backend.
- * @param points New points in LiDAR and world frames.
- * @param frame_number Backend update frame number.
- * @throws std::logic_error If the selected backend is unsupported.
- */
-void MapManager::update(const MapPointList &points, const std::uint32_t frame_number, const MapUpdateContext &context)
-{
-    require_supported_backend();
-    if (config_.type == MapType::VoxelMap)
-    {
-        std::vector<voxel_map_ns::pointWithCov> native_points;
-        native_points.reserve(points.size());
-        for (const auto &point : points)
-        {
-            native_points.emplace_back(ToVoxelPoint(point));
-        }
-        update_voxel_map(native_points, frame_number);
-    }
-    else if (config_.type == MapType::VoxelMapPlus)
-    {
-        std::vector<voxel_map_plus_ns::pointWithCov> native_points;
-        native_points.reserve(points.size());
-        for (const auto &point : points)
-        {
-            native_points.emplace_back(ToVoxelPlusPoint(point));
-        }
-        update_voxel_map_plus(native_points, frame_number);
-    }
-    else if (config_.type == MapType::C3PVoxelMap)
-    {
-        if (!initialized_)
-        {
-            initialize_c3p(points);
-        }
-        else
-        {
-            update_c3p(points, frame_number);
-        }
-    }
-    else if (config_.type == MapType::OctVox)
-    {
-        if (!initialized_)
-        {
-            initialize_octvox(points);
-        }
-        else
-        {
-            update_octvox(points);
-        }
-    }
-    else if (config_.type == MapType::RVoxelMap)
-    {
-        update_r_voxelmap(points);
-    }
-    else if (config_.type == MapType::HVox)
-    {
-        update_hvox(points, context);
-    }
-    else if (config_.type == MapType::IOctree)
-    {
-        update_i_octree(points);
-    }
-    else if (config_.type == MapType::IGLIOPlane)
-    {
-        UpdateIGLio(points);
-    }
-    else if (config_.type == MapType::BIEVR)
-    {
-        if (!initialized_ || !bievr_)
-        {
-            initialize(points, context);
-            return;
-        }
-        try
-        {
-            backend_bievr::Update(*bievr_, points, context);
-        } catch (const std::invalid_argument &)
-        {
-            throw;  // 全批参数预检不修改地图。
-        } catch (...)
-        {
-            ++revision_;  // 资源异常可能已部分提交，使所有借用结果失效。
-            throw;
-        }
-        ++revision_;
-    }
-    else
-    {
-        if (!initialized_)
-        {
-            initialize_point_backend(points);
-        }
-        else if (config_.type == MapType::IKDTree)
-        {
-            update_ikd_tree(points);
-        }
-        else
-        {
-            update_ivox(points);
-        }
-    }
-}
-
-/**
- * @brief 按近邻筛选待插入点并更新 iKd-Tree。
- * @param points 同时含雷达系和世界系坐标的新点。
- */
-void MapManager::update_ikd_tree(const MapPointList &points)
-{
-    if (!ikd_tree_)
-    {
-        configure_point_backends();
-    }
-
-    PointVector points_to_add;
-    PointVector point_no_need_downsample;
-    points_to_add.reserve(points.size());
-    point_no_need_downsample.reserve(points.size());
-
-    const double downsample_size = std::max(config_.point_map_downsample_size, 1e-6);
-    const int nearest_count      = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
-    const auto squared_distance  = [](const PointType &lhs, const PointType &rhs) {
-        const double dx = static_cast<double>(lhs.x) - rhs.x;
-        const double dy = static_cast<double>(lhs.y) - rhs.y;
-        const double dz = static_cast<double>(lhs.z) - rhs.z;
-        return dx * dx + dy * dy + dz * dz;
-    };
-
-    for (const auto &point : points)
-    {
-        const PointType point_world = ToPointType(point.point_world);
-        PointVector points_near;
-        std::vector<float> point_search_sq_dist;
-        // 整树重建时有效点数可能暂不可用，写图候选以原生查询结果为准。
-        if (ikd_tree_)
-        {
-            ikd_tree_->Nearest_Search(point_world, nearest_count, points_near, point_search_sq_dist);
-        }
-
-        if (points_near.empty())
-        {
-            points_to_add.emplace_back(point_world);
-            continue;
-        }
-
-        PointType mid_point;
-        mid_point.x =
-            static_cast<float>(std::floor(point_world.x / downsample_size) * downsample_size + 0.5 * downsample_size);
-        mid_point.y =
-            static_cast<float>(std::floor(point_world.y / downsample_size) * downsample_size + 0.5 * downsample_size);
-        mid_point.z =
-            static_cast<float>(std::floor(point_world.z / downsample_size) * downsample_size + 0.5 * downsample_size);
-
-        const double point_to_center = squared_distance(point_world, mid_point);
-        if (std::abs(points_near.front().x - mid_point.x) > 0.5 * downsample_size &&
-            std::abs(points_near.front().y - mid_point.y) > 0.5 * downsample_size &&
-            std::abs(points_near.front().z - mid_point.z) > 0.5 * downsample_size)
-        {
-            point_no_need_downsample.emplace_back(point_world);
-            continue;
-        }
-
-        bool need_add                   = true;
-        const std::size_t compare_count = std::min<std::size_t>(NUM_MATCH_POINTS, points_near.size());
-        for (std::size_t i = 0; i < compare_count; ++i)
-        {
-            if (squared_distance(points_near[i], mid_point) < point_to_center)
-            {
-                need_add = false;
-                break;
-            }
-        }
-        if (need_add)
-        {
-            points_to_add.emplace_back(point_world);
-        }
-    }
-
-    if (ikd_tree_)
-    {
-        ikd_tree_->Add_Points(points_to_add, true);
-        ikd_tree_->Add_Points(point_no_need_downsample, false);
-    }
-
-    for (const auto &point : points_to_add)
-    {
-        map_points_.emplace_back(FromPointType(point));
-    }
-    for (const auto &point : point_no_need_downsample)
-    {
-        map_points_.emplace_back(FromPointType(point));
-    }
-}
-
-/**
- * @brief Updates the iVox backend with a frame of points.
- * @param points New points in LiDAR and world frames.
- */
-void MapManager::update_ivox(const MapPointList &points)
-{
-    if (!ivox_)
-    {
-        configure_point_backends();
-    }
-
-    PointVector points_to_add;
-    PointVector point_no_need_downsample;
-    points_to_add.reserve(points.size());
-    point_no_need_downsample.reserve(points.size());
-
-    const double downsample_size = std::max(config_.point_map_downsample_size, 1e-6);
-    const int nearest_count      = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
-    const auto squared_distance  = [](const PointType &lhs, const PointType &rhs) {
-        const double dx = static_cast<double>(lhs.x) - rhs.x;
-        const double dy = static_cast<double>(lhs.y) - rhs.y;
-        const double dz = static_cast<double>(lhs.z) - rhs.z;
-        return dx * dx + dy * dy + dz * dz;
-    };
-
-    for (const auto &point : points)
-    {
-        const PointType point_world = ToPointType(point.point_world);
-        PointVector points_near;
-        const bool has_near =
-            ivox_ && ivox_->GetClosestPoint(point_world, points_near, nearest_count, config_.nearest_max_range);
-        if (!has_near || points_near.empty())
-        {
-            points_to_add.emplace_back(point_world);
-            continue;
-        }
-
-        PointType mid_point;
-        mid_point.x =
-            static_cast<float>(std::floor(point_world.x / downsample_size) * downsample_size + 0.5 * downsample_size);
-        mid_point.y =
-            static_cast<float>(std::floor(point_world.y / downsample_size) * downsample_size + 0.5 * downsample_size);
-        mid_point.z =
-            static_cast<float>(std::floor(point_world.z / downsample_size) * downsample_size + 0.5 * downsample_size);
-
-        const double point_to_center = squared_distance(point_world, mid_point);
-        if (std::abs(points_near.front().x - mid_point.x) > 0.5 * downsample_size &&
-            std::abs(points_near.front().y - mid_point.y) > 0.5 * downsample_size &&
-            std::abs(points_near.front().z - mid_point.z) > 0.5 * downsample_size)
-        {
-            point_no_need_downsample.emplace_back(point_world);
-            continue;
-        }
-
-        bool need_add                   = true;
-        const std::size_t compare_count = std::min<std::size_t>(NUM_MATCH_POINTS, points_near.size());
-        for (std::size_t i = 0; i < compare_count; ++i)
-        {
-            if (squared_distance(points_near[i], mid_point) < point_to_center + 1e-6)
-            {
-                need_add = false;
-                break;
-            }
-        }
-        if (need_add)
-        {
-            points_to_add.emplace_back(point_world);
-        }
-    }
-
-    if (ivox_)
-    {
-        ivox_->AddPoints(points_to_add);
-        ivox_->AddPoints(point_no_need_downsample);
-    }
-
-    for (const auto &point : points_to_add)
-    {
-        map_points_.emplace_back(FromPointType(point));
-    }
-    for (const auto &point : point_no_need_downsample)
-    {
-        map_points_.emplace_back(FromPointType(point));
-    }
-}
-
-/**
- * @brief Updates the C3P-VoxelMap backend.
- * @param points New points and world-frame covariances.
- * @param frame_number C3P update frame number.
- */
-void MapManager::update_c3p(const MapPointList &points, const std::uint32_t frame_number)
-{
-    if (!initialized_)
-    {
-        initialize_c3p(points);
-        return;
-    }
-
-    std::vector<c3p_map_ns::pointWithCov> native_points;
-    native_points.reserve(points.size());
-    for (const auto &point : points)
-    {
-        c3p_map_ns::pointWithCov native_point;
-        native_point.point       = point.point_world;
-        native_point.point_world = point.point_world;
-        native_point.cov         = point.cov_world;
-        native_points.emplace_back(native_point);
-    }
-
-    std::vector<int> layer_point_size = config_.layer_point_size;
-    const std::size_t required_layers = static_cast<std::size_t>(std::max(0, config_.max_layer) + 1);
-    if (layer_point_size.empty())
-    {
-        layer_point_size.assign(required_layers, 5);
-    }
-    else if (layer_point_size.size() < required_layers)
-    {
-        layer_point_size.resize(required_layers, layer_point_size.back());
-    }
-
-    c3p_map_ns::updateVoxelMap(config_.c3p_enable_voxel_merging, native_points, static_cast<float>(config_.voxel_size),
-                               config_.max_layer, layer_point_size, static_cast<float>(config_.plane_threshold),
-                               c3p_voxel_map_, c3p_plane_map_, c3p_merged_table_, frame_number,
-                               config_.c3p_merge_theta_thresh, config_.c3p_merge_dist_thresh,
-                               config_.c3p_merge_cov_min_eigen_val_thresh, config_.c3p_merge_x_coord_diff_thresh,
-                               config_.c3p_merge_y_coord_diff_thresh);
-
-    map_points_.insert(map_points_.end(), points.begin(), points.end());
-}
-
-/**
- * @brief Inserts one frame using Super-LIO's native OctVox LRU aggregation.
- * @param points New world-frame points.
- */
-void MapManager::update_octvox(const MapPointList &points)
-{
-    if (!initialized_)
-    {
-        initialize_octvox(points);
-        return;
-    }
-    if (!octvox_)
-    {
-        configure_point_backends();
-    }
-
-    OctVoxBackend::Points native_points;
-    native_points.reserve(points.size());
-    for (const MapPoint &point : points)
-    {
-        native_points.emplace_back(point.point_world.cast<float>());
-    }
-    if (octvox_ && !native_points.empty())
-    {
-        octvox_->insert(native_points);
-    }
-    refresh_octvox_snapshot();
-}
-
-/**
- * @brief Updates VoxelMap from native points.
- * @param points New native VoxelMap points.
- * @param frame_number Unused by VoxelMap; retained for API uniformity.
- */
-void MapManager::update_voxel_map(const std::vector<voxel_map_ns::pointWithCov> &points,
-                                  const std::uint32_t /*frame_number*/)
-{
-    require_supported_backend();
-    if (config_.type != MapType::VoxelMap)
-    {
-        throw std::logic_error("VoxelMap points passed to a non-VoxelMap backend");
-    }
-    if (!initialized_)
-    {
-        initialize_voxel_map(points);
-        return;
-    }
-
-    voxel_map_ns::updateVoxelMapOMP(points, config_.voxel_size, config_.max_layer, config_.layer_point_size,
+    const auto native = ToVoxelPoints<voxel_map_ns::pointWithCov>(points);
+    voxel_map_ns::updateVoxelMapOMP(native, config_.voxel_size, config_.max_layer, config_.layer_point_size,
                                     config_.max_points_size, config_.max_cov_points_size, config_.plane_threshold,
                                     voxel_map_);
-    for (const auto &point : points)
-    {
-        map_points_.emplace_back(FromVoxelPoint(point));
-    }
+    for (const auto &point : points) map_points_.emplace_back(point);
 }
 
-/**
- * @brief Updates VoxelMap++ from native points.
- * @param points New native VoxelMap++ points.
- * @param frame_number Unused by VoxelMap++; retained for API uniformity.
- */
-void MapManager::update_voxel_map_plus(const std::vector<voxel_map_plus_ns::pointWithCov> &points,
-                                       const std::uint32_t /*frame_number*/)
+/** @brief 原生 VoxelMap++ 写入完成后按输入顺序追加快照。 */
+void MapManager::update_voxel_map_plus(const MapPointList &points)
 {
-    require_supported_backend();
-    if (config_.type != MapType::VoxelMapPlus)
-    {
-        throw std::logic_error("VoxelMap++ points passed to a non-VoxelMap++ backend");
-    }
-    if (!initialized_)
-    {
-        initialize_voxel_map_plus(points);
-        return;
-    }
-
-    voxel_map_plus_ns::UpdateVoxelMap(points, voxel_map_plus_);
-    for (const auto &point : points)
-    {
-        map_points_.emplace_back(FromVoxelPlusPoint(point));
-    }
+    const auto native = ToVoxelPoints<voxel_map_plus_ns::pointWithCov>(points);
+    voxel_map_plus_ns::UpdateVoxelMap(native, voxel_map_plus_);
+    for (const auto &point : points) map_points_.emplace_back(point);
 }
 
-/**
- * @brief Converts a native VoxelMap match to the common contract.
- * @param match Native VoxelMap point-to-plane match.
- * @return Backend-independent match.
- */
+/** @brief 将 VoxelMap 匹配转为公共点面，点协方差取世界系。 */
 PlaneMatch MapManager::FromVoxelMatch(const voxel_map_ns::ptpl &match)
 {
     PlaneMatch result;
@@ -1445,11 +804,7 @@ PlaneMatch MapManager::FromVoxelMatch(const voxel_map_ns::ptpl &match)
     return result;
 }
 
-/**
- * @brief Converts a native VoxelMap++ match to the common contract.
- * @param match Native VoxelMap++ point-to-plane match.
- * @return Backend-independent match.
- */
+/** @brief VoxelMap++ 的原生方向和残差单独保留，仅在方向有效时生成单位法向。 */
 PlaneMatch MapManager::FromVoxelPlusMatch(const voxel_map_plus_ns::ptpl &match)
 {
     PlaneMatch result;
@@ -1470,270 +825,86 @@ PlaneMatch MapManager::FromVoxelPlusMatch(const voxel_map_plus_ns::ptpl &match)
     return result;
 }
 
-/** @brief 查询选中的后端并填写公共匹配及未匹配世界点。 */
-void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+// -------------------------- C3P-VoxelMap --------------------------
+namespace
 {
-    search(points, matches, non_match, nullptr);
-}
-
-/** @brief i-Octree 诊断槽由调用方按查询点数预分配，匹配继续走公共分发。 */
-void MapManager::search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
-                        IOctreeQueryDiagnostics *iOctreeDiagnostics)
+/** @brief C3P 写图时两个点字段均填世界坐标，查询时需改用雷达系坐标计算雅可比。 */
+std::vector<c3p_map_ns::pointWithCov> C3PMapPoints(const MapPointList &points)
 {
-    if (config_.type == MapType::BIEVR)
-        throw std::logic_error("BIEVR requires typed height observations, not PlaneMatch");
-    require_supported_backend();
-    matches.clear();
-    non_match.clear();
-    matches.reserve(points.size());
-
-    if (config_.type == MapType::VoxelMap)
-    {
-        std::vector<voxel_map_ns::pointWithCov> native_points;
-        std::vector<voxel_map_ns::ptpl> native_matches;
-        std::vector<V3D> native_non_match;
-        native_points.reserve(points.size());
-        for (const auto &point : points)
-        {
-            native_points.emplace_back(ToVoxelPoint(point));
-        }
-        search(native_points, native_matches, native_non_match);
-        for (const auto &match : native_matches)
-        {
-            matches.emplace_back(FromVoxelMatch(match));
-        }
-        non_match = std::move(native_non_match);
-    }
-    else if (config_.type == MapType::VoxelMapPlus)
-    {
-        std::vector<voxel_map_plus_ns::pointWithCov> native_points;
-        std::vector<voxel_map_plus_ns::ptpl> native_matches;
-        std::vector<V3D> native_non_match;
-        native_points.reserve(points.size());
-        for (const auto &point : points)
-        {
-            native_points.emplace_back(ToVoxelPlusPoint(point));
-        }
-        search(native_points, native_matches, native_non_match);
-        for (const auto &match : native_matches)
-        {
-            matches.emplace_back(FromVoxelPlusMatch(match));
-        }
-        non_match = std::move(native_non_match);
-    }
-    else if (config_.type == MapType::OctVox)
-    {
-        search_octvox(points, matches, non_match);
-    }
-    else if (config_.type == MapType::RVoxelMap)
-    {
-        search_r_voxelmap(points, matches, non_match);
-    }
-    else if (config_.type == MapType::HVox)
-    {
-        search_hvox(points, matches, non_match);
-    }
-    else if (config_.type == MapType::IOctree)
-    {
-        search_i_octree(points, matches, non_match, iOctreeDiagnostics);
-    }
-    else if (config_.type == MapType::IGLIOPlane)
-    {
-        backend_ig_lio::Search(igLio_.get(), config_, points, matches, non_match);
-    }
-    else
-    {
-        search_point_backend(points, matches, non_match);
-    }
-}
-
-/** @brief 将 i-Octree 搜索委托给非拥有 adapter。 */
-void MapManager::search_i_octree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
-                                 IOctreeQueryDiagnostics *diagnostics)
-{
-    backend_i_octree::Search(i_octree_.get(), config_, points, matches, non_match, diagnostics);
-}
-
-void MapManager::search_hvox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
-{
-    // Reject the whole observation before querying if any input is invalid.
+    std::vector<c3p_map_ns::pointWithCov> nativePoints;
+    nativePoints.reserve(points.size());
     for (const auto &point : points)
     {
-        if (!point.point_lidar.allFinite()) throw std::invalid_argument("hVox LiDAR point must be finite");
-        ValidateHVoxCoordinate(point.point_world, config_);
+        c3p_map_ns::pointWithCov nativePoint;
+        nativePoint.point       = point.point_world;
+        nativePoint.point_world = point.point_world;
+        nativePoint.cov         = point.cov_world;
+        nativePoints.emplace_back(nativePoint);
     }
-    if (!hvox_)
-    {
-        for (const auto &point : points) non_match.push_back(point.point_world);
-        return;
-    }
-    for (const auto &point : points)
-    {
-        Eigen::Vector3f normal, center;
-        float planarity = 0.0f;
-        if (!hvox_->GetSurfelAtPoint(lio::Point3D::from_eigen(point.point_world), normal, center, planarity))
-        {
-            non_match.push_back(point.point_world);
-            continue;
-        }
-        if (!normal.allFinite() || !center.allFinite() || !std::isfinite(planarity) || normal.squaredNorm() < 1e-12f)
-            throw std::runtime_error("hVox produced a nonfinite or degenerate surfel");
-        PlaneMatch match;
-        match.map_type = MapType::HVox;
-        match.point = point.point_lidar;
-        match.point_world = point.point_world;
-        // Preserve the native normal sign: the imported PKO is asymmetric.
-        match.normal = normal.cast<double>();
-        match.center = center.cast<double>();
-        match.distance = match.normal.dot(match.point_world - match.center);
-        if (!std::isfinite(match.distance)) throw std::runtime_error("hVox residual is nonfinite");
-        matches.push_back(match);
-    }
+    return nativePoints;
 }
 
-void MapManager::search_r_voxelmap(const MapPointList &points, PlaneMatchList &matches,
-                                   std::vector<V3D> &non_match)
+/** @brief 从第零层到最深层逐层提供阈值，未配置时每层取五个点。 */
+std::vector<int> C3PLayerSizes(const MapManagerConfig &config)
 {
-    matches.clear();
-    non_match.clear();
-    if (!r_voxelmap_)
-    {
-        for (const auto &point : points) non_match.push_back(point.point_world);
-        return;
-    }
-    std::vector<r_voxelmap_ns::ptpl> native_matches;
-    std::vector<int> useful_indices;
-    r_voxelmap_->build_residual_omp(ToRVoxelPoints(points), config_.max_layer, native_matches, useful_indices,
-                                     non_match);
-    matches.reserve(native_matches.size());
-    for (std::size_t i = 0; i < native_matches.size(); ++i)
-    {
-        const auto &native = native_matches[i];
-        const MapPoint &point = points.at(static_cast<std::size_t>(useful_indices.at(i)));
-        PlaneMatch match;
-        match.map_type = MapType::RVoxelMap;
-        match.point = point.point_lidar;
-        match.point_world = point.point_world;
-        match.point_cov = point.cov_world;
-        match.lidar_cov = point.cov_lidar;
-        match.normal = native.normal;
-        match.center = native.center;
-        match.plane_cov = native.plane_cov;
-        match.d = native.d;
-        match.distance = native.normal.dot(point.point_world) + native.d;
-        match.layer = native.layer;
-        matches.emplace_back(match);
-    }
+    auto sizes        = config.layer_point_size;
+    const auto layers = static_cast<std::size_t>(std::max(0, config.max_layer) + 1);
+    if (sizes.size() < layers) sizes.resize(layers, sizes.empty() ? 5 : sizes.back());
+    return sizes;
 }
+}  // namespace
 
-/**
- * @brief Dispatches point-map search to the selected backend.
- * @param points Query points in LiDAR and world frames.
- * @param matches Output common point-to-plane matches.
- * @param non_match Output world-frame queries without a match.
- */
-void MapManager::search_point_backend(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+/** @brief 清理原有的合并记录，再用整批点重建 C3P 平面。 */
+void MapManager::initialize_c3p(const MapPointList &points)
 {
-    if (config_.type == MapType::IKDTree)
-    {
-        search_ikd_tree(points, matches, non_match);
-    }
-    else if (config_.type == MapType::IVox)
-    {
-        search_ivox(points, matches, non_match);
-    }
-    else if (config_.type == MapType::C3PVoxelMap)
-    {
-        search_c3p(points, matches, non_match);
-    }
-    else
-    {
-        throw std::logic_error("point-backend search requested for a PV voxel backend");
-    }
+    clear();
+    auto nativePoints = C3PMapPoints(points);
+    auto layerSizes   = C3PLayerSizes(config_);
+    c3p_map_ns::buildVoxelMap(config_.c3p_enable_voxel_merging, nativePoints, static_cast<float>(config_.voxel_size),
+                              config_.max_layer, layerSizes, static_cast<float>(config_.plane_threshold),
+                              c3p_voxel_map_, c3p_plane_map_, c3p_merged_table_, config_.c3p_merge_theta_thresh,
+                              config_.c3p_merge_dist_thresh, config_.c3p_merge_cov_min_eigen_val_thresh,
+                              config_.c3p_merge_x_coord_diff_thresh, config_.c3p_merge_y_coord_diff_thresh);
+
+    map_points_  = points;
+    initialized_ = true;
 }
 
-/**
- * @brief 查询 iKd-Tree 近邻并拟合平面。
- * @param points 同时含雷达系和世界系坐标的查询点。
- * @param matches 通过筛选的点面配对。
- * @param non_match 未配对查询点的世界系坐标。
- */
-void MapManager::search_ikd_tree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+/** @brief C3P 增量更新需要当前帧号，以维护平面合并记录。 */
+void MapManager::update_c3p(const MapPointList &points, const std::uint32_t frame_number)
 {
-    matches.clear();
-    non_match.clear();
-    matches.reserve(points.size());
-    non_match.reserve(points.size());
+    auto nativePoints = C3PMapPoints(points);
+    auto layerSizes   = C3PLayerSizes(config_);
+    c3p_map_ns::updateVoxelMap(config_.c3p_enable_voxel_merging, nativePoints, static_cast<float>(config_.voxel_size),
+                               config_.max_layer, layerSizes, static_cast<float>(config_.plane_threshold),
+                               c3p_voxel_map_, c3p_plane_map_, c3p_merged_table_, frame_number,
+                               config_.c3p_merge_theta_thresh, config_.c3p_merge_dist_thresh,
+                               config_.c3p_merge_cov_min_eigen_val_thresh, config_.c3p_merge_x_coord_diff_thresh,
+                               config_.c3p_merge_y_coord_diff_thresh);
 
-    const int nearest_count = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
-    const double max_range_squared = config_.nearest_max_range * config_.nearest_max_range;
-    for (const auto &point : points)
-    {
-        PointVector neighbors;
-        std::vector<float> point_search_sq_dist;
-        // 原生查询可处理空树，并在整树重建的临界区等待。
-        if (ikd_tree_)
-        {
-            ikd_tree_->Nearest_Search(ToPointType(point.point_world), nearest_count, neighbors, point_search_sq_dist);
-        }
-
-        if (neighbors.size() < NUM_MATCH_POINTS ||
-            (point_search_sq_dist.size() >= NUM_MATCH_POINTS &&
-             point_search_sq_dist[NUM_MATCH_POINTS - 1] > max_range_squared))
-        {
-            non_match.emplace_back(point.point_world);
-            continue;
-        }
-
-        PlaneMatch match;
-        if (fit_point_plane(point, neighbors, match, MapType::IKDTree))
-        {
-            matches.emplace_back(match);
-        }
-        else
-        {
-            non_match.emplace_back(point.point_world);
-        }
-    }
+    map_points_.insert(map_points_.end(), points.begin(), points.end());
 }
 
-/**
- * @brief Searches iVox neighbors and fits planes.
- * @param points Query points in LiDAR and world frames.
- * @param matches Output accepted matches.
- * @param non_match Output world-frame queries without a valid match.
- */
-void MapManager::search_ivox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
+/** @brief 公共匹配保留 C3P 的平面和点协方差。 */
+PlaneMatch MapManager::FromC3PMatch(const c3p_map_ns::ptpl &match)
 {
-    matches.clear();
-    non_match.clear();
-    matches.reserve(points.size());
-    non_match.reserve(points.size());
-
-    const int nearest_count = std::max(config_.nearest_point_count, NUM_MATCH_POINTS);
-    for (const auto &point : points)
-    {
-        PointVector neighbors;
-        const bool found = ivox_ && ivox_->GetClosestPoint(ToPointType(point.point_world), neighbors, nearest_count,
-                                                           config_.nearest_max_range);
-        PlaneMatch match;
-        if (found && fit_point_plane(point, neighbors, match, MapType::IVox))
-        {
-            matches.emplace_back(match);
-        }
-        else
-        {
-            non_match.emplace_back(point.point_world);
-        }
-    }
+    PlaneMatch result;
+    result.map_type    = MapType::C3PVoxelMap;
+    result.point       = match.point;
+    result.point_world = match.point_world;
+    result.normal      = match.normal;
+    result.center      = match.center;
+    result.plane_cov   = match.plane_cov;
+    result.point_cov   = match.point_cov;
+    result.omega       = match.normal;
+    result.omega_norm  = match.normal.norm();
+    result.d           = match.d;
+    result.distance    = match.normal.dot(match.point_world) + match.d;
+    result.layer       = match.layer;
+    return result;
 }
 
-/**
- * @brief Searches C3P-VoxelMap with its native residual builder.
- * @param points Query points in LiDAR and world frames.
- * @param matches Output common point-to-plane matches.
- * @param non_match Output world-frame queries without a valid match.
- */
+/** @brief C3P 按世界点查体素，将雷达系点传给后续状态雅可比。 */
 void MapManager::search_c3p(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
 {
     std::vector<c3p_map_ns::pointWithCov> native_points;
@@ -1742,8 +913,6 @@ void MapManager::search_c3p(const MapPointList &points, PlaneMatchList &matches,
     for (const auto &point : points)
     {
         c3p_map_ns::pointWithCov native_point;
-        // C3P uses point_world for voxel lookup but returns point as the
-        // original lidar-frame query point for the state Jacobian.
         native_point.point       = point.point_lidar;
         native_point.point_world = point.point_world;
         native_point.cov         = point.cov_world;
@@ -1759,18 +928,51 @@ void MapManager::search_c3p(const MapPointList &points, PlaneMatchList &matches,
     }
 }
 
-/**
- * @brief Searches OctVox with its native TopK and local-plane acceptance rules.
- *
- * The plane builder intentionally matches Super-LIO: up to five TopK points,
- * four-point fallback, 0.1 m neighbor-plane threshold, and the
- * range-versus-residual gate.  No covariance-derived weight is produced here.
- */
+// -------------------------- OctVox --------------------------
+
+/** @brief 快照只保留原生 LRU 淘汰后仍存活的子体素代表点。 */
+void MapManager::refresh_octvox_snapshot()
+{
+    map_points_.clear();
+    if (!octvox_)
+    {
+        return;
+    }
+
+    const OctVoxBackend::Points native_points = octvox_->points();
+    map_points_.reserve(native_points.size());
+    for (const OctVoxPoint &point : native_points)
+    {
+        MapPoint map_point;
+        map_point.point_world = V3D(point.x(), point.y(), point.z());
+        map_points_.emplace_back(map_point);
+    }
+}
+
+/** @brief 新图和增量更新都通过同一原生插入入口生成代表点。 */
+void MapManager::update_octvox(const MapPointList &points)
+{
+    if (!octvox_)
+    {
+        ResetBackendStorage();
+    }
+
+    OctVoxBackend::Points native_points;
+    native_points.reserve(points.size());
+    for (const MapPoint &point : points)
+    {
+        native_points.emplace_back(point.point_world.cast<float>());
+    }
+    if (octvox_ && !native_points.empty())
+    {
+        octvox_->insert(native_points);
+    }
+    refresh_octvox_snapshot();
+}
+
+/** @brief 最多取五个近邻，允许四点拟合，使用原生 0.1 m 门限和量程筛选。 */
 void MapManager::search_octvox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match)
 {
-    matches.clear();
-    non_match.clear();
-    matches.reserve(points.size());
     non_match.reserve(points.size());
 
     const auto build_plane = [](const int count, const std::array<OctVoxPoint, 5> &neighbors, V3D &normal,
@@ -1869,58 +1071,16 @@ void MapManager::search_octvox(const MapPointList &points, PlaneMatchList &match
     }
 }
 
-/**
- * @brief Searches VoxelMap and returns native matches.
- * @param points Native VoxelMap query points.
- * @param matches Output native matches.
- * @param non_match Output world-frame queries without a match.
- */
-void MapManager::search(const std::vector<voxel_map_ns::pointWithCov> &points, std::vector<voxel_map_ns::ptpl> &matches,
-                        std::vector<V3D> &non_match)
-{
-    require_supported_backend();
-    if (config_.type != MapType::VoxelMap)
-    {
-        throw std::logic_error("VoxelMap points passed to a non-VoxelMap backend");
-    }
-    voxel_map_ns::BuildResidualListOMP(voxel_map_, config_.voxel_size, config_.sigma_num, config_.max_layer, points,
-                                       matches, non_match);
-}
+// -------------------------- 局部窗口、快照与统计 --------------------------
 
-/**
- * @brief Searches VoxelMap++ and returns native matches.
- * @param points Native VoxelMap++ query points.
- * @param matches Output native matches.
- * @param non_match Output world-frame queries without a match.
- */
-void MapManager::search(const std::vector<voxel_map_plus_ns::pointWithCov> &points,
-                        std::vector<voxel_map_plus_ns::ptpl> &matches, std::vector<V3D> &non_match)
-{
-    require_supported_backend();
-    if (config_.type != MapType::VoxelMapPlus)
-    {
-        throw std::logic_error("VoxelMap++ points passed to a non-VoxelMap++ backend");
-    }
-    voxel_map_plus_ns::BuildResidualListOMP(voxel_map_plus_, points, matches, non_match);
-}
-
-/**
- * @brief Tests whether a point lies inside a local-window bound.
- * @param point World-frame point.
- * @param window Axis-aligned window.
- * @return True when the point is inside the initialized window.
- */
+/** @brief 窗口使用世界系闭区间，位于边界的点保留。 */
 bool MapManager::Inside(const V3D &point, const MapWindow &window)
 {
     return window.initialized && (point.array() >= window.min_bound.array()).all() &&
            (point.array() <= window.max_bound.array()).all();
 }
 
-/**
- * @brief Moves the enabled local window and removes entries outside it.
- * @param center World-frame window center.
- * @param half_extent Positive x/y/z half extents.
- */
+/** @brief 后端成功裁剪后才记录新的窗口中心与边界。 */
 void MapManager::move_window(const V3D &center, const V3D &half_extent)
 {
     if (!config_.local_window_enabled)
@@ -1936,10 +1096,7 @@ void MapManager::move_window(const V3D &center, const V3D &half_extent)
     window_ = next_window;
 }
 
-/**
- * @brief Removes backend entries outside a local-window bound.
- * @param window Initialized axis-aligned world-frame window.
- */
+/** @brief 按各后端能力裁剪，使用原生移动盒或 LRU 的地图拒绝公共几何窗口。 */
 void MapManager::erase_outside_window(const MapWindow &window)
 {
     require_supported_backend();
@@ -1973,13 +1130,10 @@ void MapManager::erase_outside_window(const MapWindow &window)
     {
         erase_outside_ikd_window(window);
     }
-    else if (config_.type == MapType::IVox)
+    else if (config_.type == MapType::IVox || config_.type == MapType::C3PVoxelMap)
     {
-        erase_outside_ivox_window(window);
-    }
-    else if (config_.type == MapType::C3PVoxelMap)
-    {
-        erase_outside_c3p_window(window);
+        // 重建时已过滤保留点。initialize 会重置 window_，不能再通过其别名二次裁剪。
+        return RebuildInsideWindow(window);
     }
     else if (config_.type == MapType::IOctree)
     {
@@ -1996,10 +1150,7 @@ void MapManager::erase_outside_window(const MapWindow &window)
     filter_snapshot_to_window(window);
 }
 
-/**
- * @brief Removes entries outside a VoxelMap window.
- * @param window Initialized axis-aligned world-frame window.
- */
+/** @brief VoxelMap 按根体素中心筛选，删除前先释放原生树。 */
 void MapManager::erase_outside_voxel_window(const MapWindow &window)
 {
     for (auto iter = voxel_map_.begin(); iter != voxel_map_.end();)
@@ -2018,10 +1169,7 @@ void MapManager::erase_outside_voxel_window(const MapWindow &window)
     }
 }
 
-/**
- * @brief Removes entries outside a VoxelMap++ window.
- * @param window Initialized axis-aligned world-frame window.
- */
+/** @brief VoxelMap++ 按根体素中心筛选并释放对应节点。 */
 void MapManager::erase_outside_voxel_plus_window(const MapWindow &window)
 {
     for (auto iter = voxel_map_plus_.begin(); iter != voxel_map_plus_.end();)
@@ -2040,10 +1188,7 @@ void MapManager::erase_outside_voxel_plus_window(const MapWindow &window)
     }
 }
 
-/**
- * @brief Removes points outside the ikd-tree window.
- * @param window Initialized axis-aligned world-frame window.
- */
+/** @brief 通过树的原生删除接口裁剪，再从存活点更新快照。 */
 void MapManager::erase_outside_ikd_window(const MapWindow &window)
 {
     if (!ikd_tree_ || ikd_tree_->validnum() <= 0)
@@ -2080,11 +1225,8 @@ void MapManager::erase_outside_ikd_window(const MapWindow &window)
     }
 }
 
-/**
- * @brief Rebuilds iVox after filtering points by the window.
- * @param window Initialized axis-aligned world-frame window.
- */
-void MapManager::erase_outside_ivox_window(const MapWindow &window)
+/** @brief iVox 和 C3P 从保留点重建，先复制点集以免 initialize 清空数据源。 */
+void MapManager::RebuildInsideWindow(const MapWindow &window)
 {
     MapPointList retained;
     retained.reserve(map_points_.size());
@@ -2098,28 +1240,7 @@ void MapManager::erase_outside_ivox_window(const MapWindow &window)
     initialize(retained);
 }
 
-/**
- * @brief Rebuilds C3P-VoxelMap after filtering points by the window.
- * @param window Initialized axis-aligned world-frame window.
- */
-void MapManager::erase_outside_c3p_window(const MapWindow &window)
-{
-    MapPointList retained;
-    retained.reserve(map_points_.size());
-    for (const auto &point : map_points_)
-    {
-        if (Inside(point.point_world, window))
-        {
-            retained.emplace_back(point);
-        }
-    }
-    initialize(retained);
-}
-
-/**
- * @brief Filters retained snapshot points to a local window.
- * @param window Initialized axis-aligned world-frame window.
- */
+/** @brief 按相同闭区间过滤点快照，保持输入顺序。 */
 void MapManager::filter_snapshot_to_window(const MapWindow &window)
 {
     MapPointList filtered;
@@ -2134,74 +1255,50 @@ void MapManager::filter_snapshot_to_window(const MapWindow &window)
     map_points_.swap(filtered);
 }
 
-/**
- * @brief Returns the current local-window bounds.
- * @return Current window descriptor.
- */
 const MapWindow &MapManager::window() const
 {
     return window_;
 }
 
+/** @brief 后端用于判定查询缓存是否失效的修订号，并非累计写入帧数。 */
 std::uint64_t MapManager::revision() const
 {
     return revision_;
 }
 
-/**
- * @brief Returns the backend-dependent map size.
- * @return Number of backend entries or valid grids.
- */
+/** @brief 返回原生存储规模。计数单位可能是点、体素或网格，不能直接跨后端比较。 */
 size_t MapManager::size() const
 {
-    if (config_.type == MapType::VoxelMap)
+    switch (config_.type)
     {
-        return voxel_map_.size();
+        case MapType::VoxelMap:
+            return voxel_map_.size();
+        case MapType::VoxelMapPlus:
+            return voxel_map_plus_.size();
+        case MapType::IKDTree:
+            // 整树重建期间 validnum 可能返回 -1，沿用诊断计数下限 0。
+            return ikd_tree_ ? static_cast<size_t>(std::max(0, ikd_tree_->validnum())) : 0;
+        case MapType::IVox:
+            return ivox_ ? ivox_->NumValidGrids() : 0;
+        case MapType::C3PVoxelMap:
+            return c3p_voxel_map_.size();
+        case MapType::OctVox:
+            return octvox_ ? octvox_->size() : 0;
+        case MapType::RVoxelMap:
+            return r_voxelmap_ ? r_voxelmap_->feat_map.size() : 0;
+        case MapType::HVox:
+            return hvox_ ? hvox_->GetVoxelCount() : 0;
+        case MapType::IOctree:
+            return backend_i_octree::Size(i_octree_.get());
+        case MapType::IGLIOPlane:
+            return backend_ig_lio::Size(igLio_.get());
+        case MapType::BIEVR:
+            return bievr_ ? bievr_->Size() : 0;
     }
-    if (config_.type == MapType::VoxelMapPlus)
-    {
-        return voxel_map_plus_.size();
-    }
-    if (config_.type == MapType::IKDTree)
-    {
-        return ikd_tree_ ? static_cast<size_t>(std::max(0, ikd_tree_->validnum())) : 0;
-    }
-    if (config_.type == MapType::IVox)
-    {
-        return ivox_ ? ivox_->NumValidGrids() : 0;
-    }
-    if (config_.type == MapType::C3PVoxelMap)
-    {
-        return c3p_voxel_map_.size();
-    }
-    if (config_.type == MapType::OctVox)
-    {
-        return octvox_ ? octvox_->size() : 0;
-    }
-    if (config_.type == MapType::RVoxelMap)
-    {
-        return r_voxelmap_ ? r_voxelmap_->feat_map.size() : 0;
-    }
-    if (config_.type == MapType::HVox)
-    {
-        return hvox_ ? hvox_->GetVoxelCount() : 0;
-    }
-    if (config_.type == MapType::IOctree)
-    {
-        return backend_i_octree::Size(i_octree_.get());
-    }
-    if (config_.type == MapType::IGLIOPlane)
-    {
-        return backend_ig_lio::Size(igLio_.get());
-    }
-    if (config_.type == MapType::BIEVR) return bievr_ ? bievr_->Size() : 0;
     return 0;
 }
 
-/**
- * @brief Returns the number of points retained for snapshots and rebuilds.
- * @return Number of retained common points.
- */
+/** @brief 优先取原生保留点数，其余后端取公共点缓存长度，可能与快照点数不同。 */
 size_t MapManager::point_count() const
 {
     if (config_.type == MapType::BIEVR) return bievr_ ? bievr_->PointCount() : 0;
@@ -2218,10 +1315,7 @@ size_t MapManager::point_count() const
     return map_points_.size();
 }
 
-/**
- * @brief Returns a world-frame point-cloud snapshot of the selected map.
- * @return Shared point-cloud snapshot.
- */
+/** @brief 生成独立的世界系快照。原生地图可自行淘汰点时，直接读取其当前存储。 */
 PointCloudXYZI::Ptr MapManager::snapshot() const
 {
     PointCloudXYZI::Ptr result(new PointCloudXYZI());
@@ -2250,7 +1344,7 @@ PointCloudXYZI::Ptr MapManager::snapshot() const
             for (const auto &point : points)
             {
                 const V3D p(point.x, point.y, point.z);
-                result->push_back(ToPointType(p));  // Native leaf stores XYZ only.
+                result->push_back(ToPointType(p));  // 原生叶块只保存 XYZ。
             }
         }
         return result;
@@ -2301,11 +1395,7 @@ PointCloudXYZI::Ptr MapManager::snapshot() const
     return result;
 }
 
-/**
- * @brief Publishes native voxel-plane markers when supported.
- * @param publisher ROS publisher for the marker array.
- * @param max_voxel_layer Highest voxel layer to publish.
- */
+/** @brief 仅三个具有原生平面标记的后端消费发布器。 */
 void MapManager::publish_planes(const ros::Publisher &publisher, const int max_voxel_layer) const
 {
     if (config_.type == MapType::VoxelMap)

@@ -192,41 +192,28 @@ ground-truth accuracy or controlled performance ranking is claimed. See the
 
 ## Architecture
 
-[Frame loop and dispatch](src/mapping.cpp), [backend observations and map updates](src/mapping_backend.cpp), [point and covariance transforms](src/mapping_geometry.cpp), and [timing and query logs](src/mapping_diagnostics.cpp) share the node-owned mapping state.
+Start at [`Mapping::Run`](src/mapping.cpp). The main thread runs ROS callbacks and processes at most one synchronized scan per iteration. The initial map is built from a separate scan.
 
-```text
-LiDAR / IMU
-    |
-    v
-Shared preprocessing, deskew, and IMU state propagation
-    |
-    v
-MapManager: map storage, updates, matching
-    |-- VoxelMap       --> probabilistic plane observation
-    |-- VoxelMap++     --> native plane observation
-    |-- ikd-tree       --> shared point-to-plane adapter
-    |-- iVox           --> shared point-to-plane adapter
-    |-- C3P-VoxelMap   --> native probabilistic plane observation
-    |-- OctVox         --> plane observation with fixed information
-    |-- R-VoxelMap     --> recursive probabilistic plane observation
-    |-- hVox          --> PKO-weighted precomputed-surfel observation
-    |-- i-Octree      --> shared point-plane observation
-    |-- iG-LIO        --> shared five-point float-QR scalar plane observation
-    `-- BIEVR         --> oriented height-map observation
-    |
-    v
-Backend observation dispatch --> shared IKFoM update
-    |
-    v
-Map update, trajectory / map / timing outputs
+```mermaid
+flowchart TD
+    A["SensorInput · synchronize LiDAR and IMU"] --> B["PrepareScan · propagate, deskew and downsample"]
+    B --> C["RegisterScan · iterate the filter against the current map"]
+    C --> D{"Observation rejected?"}
+    D -->|No| E["UpdateMap · insert points and move the configured window"]
+    D -->|Yes| F["Keep the prediction and skip map insertion"]
+    E --> G["MappingOutput · publish and record the frame"]
+    F --> G
+    G --> H["RecordFrameStatistics · update diagnostics"]
 ```
 
-Map storage and query are managed by `MapManager`; residuals, Jacobians, and
-information are constructed by the corresponding observation paths. `hvox`
-uses a dedicated surfel-to-`PlaneMatch` adapter, and `bievr` has a dedicated
-height-sample path using the dedicated `HeightSample` type. General typed
-`Surfel`, `Gaussian`, and reusable `HeightImage` observation interfaces remain
-future work.
+| Question | Entry point |
+| --- | --- |
+| Which IMU samples belong to a scan? | [`SensorInput::TrySync`](src/sensor_input.cpp) waits for IMU coverage through the scan end and leaves later samples in the queue. |
+| How does a match become an observation? | [`BuildObservationRows`](src/mapping.cpp) selects the [backend observation](src/mapping_backend.cpp), which uses [point and covariance transforms](src/mapping_geometry.cpp). |
+| When does the map change? | [`RegisterScan`](src/mapping.cpp) checks observation rejection after filtering. A lack of convergence alone does not block insertion. |
+| Where is the backend selected? | [`MapManager`](src/map_manager/map_manager.cpp) dispatches initialization, updates and plane searches. [Backend contracts](doc/INTEGRATION_STATUS.md) describe specialized queries and storage. |
+| Which outputs are saved? | [`MappingOutput`](src/mapping_output.cpp) records poses even when path publication is disabled. PCD export uses the full deskewed scan. |
+| How are results named? | [Map types](src/map_manager/map_types.cpp) define aliases and file prefixes. [Diagnostics](src/mapping_diagnostics.cpp) record timings, rejection flags and map revisions. |
 
 ## Requirements and build
 

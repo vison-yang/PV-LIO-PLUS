@@ -13,7 +13,6 @@
 // integration test each include the manager implementation in one unit.
 #include "map_manager/map_manager.cpp"
 #include "map_manager/r_voxelmap_observation.h"
-#include "utils.hpp"
 
 namespace
 {
@@ -110,7 +109,7 @@ TEST(RVoxelMapStructure, InternalAndChildPlanesRetainEveryPointAcrossRebuild)
     MapManagerConfig c = Config();
     c.r_reinit_size_vec = {150, 160};
     r_voxelmap_ns::VoxelMap map;
-    map.init(pv_lio_plus::MakeRVoxelConfig(c));
+    map.init(pv_lio_plus::backend_r_voxelmap::MakeConfig(c));
     MapPointList all = TwoPlanes();
     map.build(NativePoints(all));
     ASSERT_EQ(map.feat_map.size(), 1u);
@@ -151,7 +150,7 @@ TEST(RVoxelMapStructure, NativeConnectivityCheckAndNonfinitePlaneCovariance)
     c.r_valid_check_min_points_size = 10;
     c.r_valid_check_resolution = 5;
     r_voxelmap_ns::VoxelMap map;
-    map.init(pv_lio_plus::MakeRVoxelConfig(c));
+    map.init(pv_lio_plus::backend_r_voxelmap::MakeConfig(c));
     std::vector<r_voxelmap_ns::ptpl> matches;
     std::vector<int> indices;
     std::vector<V3D> unmatched;
@@ -185,7 +184,7 @@ TEST(RVoxelMapDegenerate, DuplicateAndCollinearPointsAreRetainedWithoutPlanes)
     for (const MapPointList *points : {&duplicates, &line, &translated_line})
     {
         r_voxelmap_ns::VoxelMap map;
-        map.init(pv_lio_plus::MakeRVoxelConfig(c));
+        map.init(pv_lio_plus::backend_r_voxelmap::MakeConfig(c));
         map.build(NativePoints(*points));
         ASSERT_EQ(map.feat_map.size(), 1u);
         const auto *root = map.feat_map.begin()->second;
@@ -210,7 +209,7 @@ TEST(RVoxelMapDegenerate, RebuildAndIncrementalCovarianceRetainDegeneratePoints)
     c.r_reinit_size_vec = {8, 9};
     MapPointList points(8, Point(0.5, 0.5, 1.0));
     r_voxelmap_ns::VoxelMap map;
-    const auto native_config = pv_lio_plus::MakeRVoxelConfig(c);
+    const auto native_config = pv_lio_plus::backend_r_voxelmap::MakeConfig(c);
     map.init(native_config);
     map.build(NativePoints(points));
     ASSERT_EQ(map.feat_map.size(), 1u);
@@ -413,11 +412,11 @@ TEST(RVoxelMapConfiguration, SelectorAndOutputStemAreDistinct)
     EXPECT_EQ(pv_lio_plus::ParseMapType("r_voxelmap"), MapType::RVoxelMap);
     EXPECT_EQ(pv_lio_plus::ParseMapType("r-voxelmap"), MapType::RVoxelMap);
     EXPECT_EQ(pv_lio_plus::ParseMapType("r_voxel_map"), MapType::RVoxelMap);
-    const std::string stem = result_file_stem(pv_lio_plus::MapTypeName(MapType::RVoxelMap));
+    const std::string stem = pv_lio_plus::ResultFileStem(MapType::RVoxelMap);
     EXPECT_EQ(stem, "pv_lio_r_voxelmap");
     for (const MapType type : {MapType::VoxelMap, MapType::VoxelMapPlus, MapType::IKDTree,
                                MapType::IVox, MapType::C3PVoxelMap, MapType::OctVox})
-        EXPECT_NE(stem, result_file_stem(pv_lio_plus::MapTypeName(type)));
+        EXPECT_NE(stem, pv_lio_plus::ResultFileStem(type));
 }
 
 TEST(HVoxConfiguration, SelectorAliasesAndOutputStemAreDistinct)
@@ -425,9 +424,8 @@ TEST(HVoxConfiguration, SelectorAliasesAndOutputStemAreDistinct)
     EXPECT_EQ(pv_lio_plus::ParseMapType("hvox"), MapType::HVox);
     EXPECT_EQ(pv_lio_plus::ParseMapType("h_vox"), MapType::HVox);
     EXPECT_EQ(pv_lio_plus::ParseMapType("h-vox"), MapType::HVox);
-    EXPECT_EQ(result_file_stem(pv_lio_plus::MapTypeName(MapType::HVox)), "pv_lio_hvox");
-    EXPECT_NE(result_file_stem(pv_lio_plus::MapTypeName(MapType::HVox)),
-              result_file_stem(pv_lio_plus::MapTypeName(MapType::RVoxelMap)));
+    EXPECT_EQ(pv_lio_plus::ResultFileStem(MapType::HVox), "pv_lio_hvox");
+    EXPECT_NE(pv_lio_plus::ResultFileStem(MapType::HVox), pv_lio_plus::ResultFileStem(MapType::RVoxelMap));
 }
 
 TEST(RVoxelMapObservation, MatchesAuthorSensorAndPlaneCovarianceWeight)

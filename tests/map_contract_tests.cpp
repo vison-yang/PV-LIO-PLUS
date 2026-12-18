@@ -11,8 +11,10 @@
 #include <array>
 #include <cfenv>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <tuple>
+#include <unordered_map>
 #include <vector>
 
 // The production translation unit includes the manager implementation for
@@ -78,6 +80,36 @@ class BackendLifecycle : public testing::TestWithParam<MapType>
 {
 };
 
+/** @brief 配置别名只影响读取，轨迹、诊断和 PCD 必须沿用各自的历史文件前缀。 */
+TEST(MapTypeNames, CanonicalNamesAliasesAndOutputStems)
+{
+    const auto check = [](MapType type, const char *name, const char *stem,
+                          std::initializer_list<const char *> aliases) {
+        SCOPED_TRACE(name);
+        EXPECT_TRUE(pv_lio_plus::IsSupportedMapType(type));
+        EXPECT_EQ(pv_lio_plus::ParseMapType(name), type);
+        EXPECT_STREQ(pv_lio_plus::MapTypeName(type), name);
+        EXPECT_EQ(pv_lio_plus::ResultFileStem(type), stem);
+        for (const auto *alias : aliases) EXPECT_EQ(pv_lio_plus::ParseMapType(alias), type);
+    };
+    check(MapType::VoxelMap, "voxelmap", "pv_lio", {"", "voxel_map", "voxel"});
+    check(MapType::VoxelMapPlus, "voxelmap_plus", "pv_lio_plus", {"voxel_map_plus", "plus"});
+    check(MapType::IKDTree, "ikdtree", "pv_lio_ikdtree", {"ikd_tree", "ikd-tree"});
+    check(MapType::IVox, "ivox", "pv_lio_ivox", {"ivox3d"});
+    check(MapType::C3PVoxelMap, "c3p_voxelmap", "pv_lio_c3p_voxelmap", {"c3p-voxelmap", "c3p"});
+    check(MapType::OctVox, "octvox", "pv_lio_octvox", {"oct_vox", "oct-vox"});
+    check(MapType::RVoxelMap, "r_voxelmap", "pv_lio_r_voxelmap", {"r_voxel_map", "r-voxelmap"});
+    check(MapType::HVox, "hvox", "pv_lio_hvox", {"h_vox", "h-vox"});
+    check(MapType::IOctree, "i_octree", "pv_lio_i_octree", {"ioctree", "i-octree"});
+    check(MapType::IGLIOPlane, "ig_lio_plane", "pv_lio_ig_lio_plane", {"ig-lio-plane"});
+    check(MapType::BIEVR, "bievr", "pv_lio_bievr", {});
+
+    const auto unknown = static_cast<MapType>(-1);
+    EXPECT_FALSE(pv_lio_plus::IsSupportedMapType(unknown));
+    EXPECT_STREQ(pv_lio_plus::MapTypeName(unknown), "unknown");
+    EXPECT_THROW(pv_lio_plus::ParseMapType("VoxelMap"), std::invalid_argument);
+}
+
 TEST_P(BackendLifecycle, EmptyPlaneUpdateAndClear)
 {
     const MapType type = GetParam();
@@ -127,6 +159,60 @@ INSTANTIATE_TEST_SUITE_P(SixSelectors, BackendLifecycle,
                          [](const testing::TestParamInfo<MapType> &info) {
                              return pv_lio_plus::MapTypeName(info.param);
                          });
+
+/** @brief 同一体素的候选点与已有点等距时，只有 iVox 用额外容差排除候选。 */
+TEST(PointMapInsertion, PreservesBackendTieRules)
+{
+    for (const auto type : {MapType::IKDTree, MapType::IVox})
+    {
+        SCOPED_TRACE(pv_lio_plus::MapTypeName(type));
+        auto config                      = Config(type);
+        config.point_map_downsample_size = 1.0;
+        MapManager manager(config);
+        manager.initialize({Point(0.25, 0.5, 0.5)});
+        manager.update({Point(0.75, 0.5, 0.5)});
+        // point_count 记录写图候选，不受 ikd-tree 原生体素去重影响。
+        EXPECT_EQ(manager.point_count(), type == MapType::IKDTree ? 2u : 1u);
+    }
+}
+
+/** @brief 仅一个轴越界的点进入第一批，三个轴都越界的点排在第二批。 */
+TEST(PointMapInsertion, AppliesThreeAxisRuleBeforeInsertingEitherBatch)
+{
+    auto config                      = Config(MapType::IVox);
+    config.point_map_downsample_size = 1.0;
+    MapManager manager(config);
+    manager.initialize({Point(0.5, 0.5, 0.5)});
+    manager.update({Point(2.5, 2.5, 2.5), Point(2.5, 0.5, 0.5)});
+    const auto snapshot = manager.snapshot();
+    ASSERT_EQ(snapshot->size(), 3u);
+    EXPECT_FLOAT_EQ(snapshot->at(1).y, 0.5f);
+    EXPECT_FLOAT_EQ(snapshot->at(2).y, 2.5f);
+}
+
+/** @brief 两个用保留点重建的后端都应包含窗口边界，并丢弃盒外点。 */
+TEST(MapWindowRebuild, RetainsPointsOnBothFaces)
+{
+    for (const auto type : {MapType::IVox, MapType::C3PVoxelMap})
+    {
+        SCOPED_TRACE(pv_lio_plus::MapTypeName(type));
+        auto config                 = Config(type);
+        config.local_window_enabled = true;
+        MapManager manager(config);
+        manager.update({Point(1, 1.5, 1.5), Point(2, 1.5, 1.5), Point(3, 1.5, 1.5)});
+        manager.move_window(V3D::Constant(1.5), V3D::Constant(0.5));
+        const auto snapshot = manager.snapshot();
+        ASSERT_EQ(snapshot->size(), 2u);
+        EXPECT_FLOAT_EQ(snapshot->at(0).x, 1.0f);
+        EXPECT_FLOAT_EQ(snapshot->at(1).x, 2.0f);
+        EXPECT_TRUE(manager.window().initialized);
+
+        // 直接借用管理器的窗口时，重建内部的 clear 不能触发第二次空窗口过滤。
+        manager.erase_outside_window(manager.window());
+        EXPECT_EQ(manager.point_count(), 2u);
+        EXPECT_EQ(manager.snapshot()->size(), 2u);
+    }
+}
 
 MapPointList EquidistantPlane()
 {
@@ -450,6 +536,57 @@ NativePoint NativeQuery(const MapPoint &point)
     result.cov_lidar   = point.cov_lidar;
     result.cov_world   = point.cov_world;
     return result;
+}
+
+/** @brief 一批查询跨越多个并行分区，混入未命中点后仍逐项保留输入顺序。 */
+TEST(NativeMapSearch, ParallelQueriesKeepEveryAcceptedIndexInOrder)
+{
+    for (const auto type : {MapType::VoxelMap, MapType::VoxelMapPlus})
+    {
+        SCOPED_TRACE(pv_lio_plus::MapTypeName(type));
+        MapManager manager(Config(type));
+        manager.initialize(Plane());
+        MapPointList queries;
+        std::vector<double> expected;
+        for (int i = 0; i < 193; ++i)
+        {
+            const bool isHit      = i % 7 != 0;
+            auto query            = isHit ? Point(1.05, 1.05, 1.01) : Point(100, 100, 100);
+            query.point_lidar.x() = i;
+            queries.push_back(query);
+            if (isHit) expected.push_back(i);
+        }
+
+        PlaneMatchList matches;
+        std::vector<V3D> nonMatch;
+        for (int pass = 0; pass < 8; ++pass)
+        {
+            manager.search(queries, matches, nonMatch);
+            ASSERT_EQ(matches.size(), expected.size());
+            for (std::size_t i = 0; i < expected.size(); ++i) ASSERT_DOUBLE_EQ(matches[i].point.x(), expected[i]);
+        }
+    }
+}
+
+/** @brief 多个查询共用同一非根节点时，只压缩主查询路径，保留根节点的平面。 */
+TEST(NativeMapSearch, VoxelMapPlusCompressesSharedPathEvenOnMiss)
+{
+    namespace native = voxel_map_plus_ns;
+    MapManager manager(Config(MapType::VoxelMapPlus));  // 写入原生体素尺寸和门限。
+    native::UnionFindNode leaf, parent, root;
+    leaf.rootNode   = &parent;
+    parent.rootNode = &root;
+    std::unordered_map<native::VOXEL_LOC, native::UnionFindNode *> voxels{{native::VOXEL_LOC(0, 0, 0), &leaf}};
+    const auto point = NativeQuery<native::pointWithCov>(Point(1, 1, 1));
+    const std::vector<native::pointWithCov> points(193, point);
+    std::vector<native::ptpl> matches;
+    std::vector<V3D> nonMatch;
+    native::BuildResidualListOMP(voxels, points, matches, nonMatch);
+    EXPECT_TRUE(matches.empty());
+    EXPECT_EQ(leaf.rootNode, &root);
+    EXPECT_FALSE(leaf.plane_ptr_);
+    EXPECT_TRUE(parent.plane_ptr_);
+    EXPECT_TRUE(root.plane_ptr_);
 }
 
 /** VoxelMap 原生搜索须保留公共滤波实际消费的字段，并拒绝错误后端。 */

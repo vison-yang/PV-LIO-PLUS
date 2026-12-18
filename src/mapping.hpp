@@ -5,7 +5,6 @@
 
 #pragma once
 
-#include <geometry_msgs/Quaternion.h>
 #include <pcl/filters/voxel_grid.h>
 #include <ros/ros.h>
 
@@ -20,8 +19,9 @@
 
 #include "config.hpp"
 #include "imu_processing.hpp"
+#include "mapping_output.hpp"
 #include "observation/idw.h"
-#include "publish_subscribe.hpp"
+#include "sensor_input.hpp"
 
 namespace pv_lio_plus
 {
@@ -38,7 +38,7 @@ class IgGicpObservation;
 /**
  * @brief 持有单个建图节点的滤波器、地图、扫描缓存及 ROS 接口。
  *
- * 主循环串行执行观测回调和地图更新，PublishSubscribe 持有传感器队列与发布器。
+ * 主线程从 SensorInput 借用一组测量，完成滤波和写图后将本帧交给 MappingOutput。
  */
 class Mapping
 {
@@ -56,10 +56,13 @@ class Mapping
     int Run();
 
    private:
-    // ------------------------------ Configuration -----------------------------
+    // 每帧入口。配置早于输入和输出构造，最后析构，保证回调借用的对象始终有效。
     Config config_;
+    SensorInput input_;
+    MappingOutput output_;
     bool Initialize(ros::NodeHandle& nh);
     bool PrepareScan(const MeasureGroup& measures);
+    bool RegisterScan(double lidarEndTime);
 
     // ----------------------------- Observation -------------------------------
     bool UsesObservationGuard() const;
@@ -125,6 +128,7 @@ class Mapping
 
     MapStatistics ReadMapStatistics() const;
     void PrepareFrameDiagnostics(double lidarEndTime);
+    void RecordFrameStatistics(double lidarEndTime, bool isConverged);
     void OpenTimingLog();
     void WriteTimingLog(double lidar_end_time, bool converged);
     void CloseTimingLog();
@@ -151,7 +155,6 @@ class Mapping
     esekfom::esekf<state_ikfom, 12, input_ikfom> kf_;
     state_ikfom state_point_;
     std::shared_ptr<ImuProcess> imu_process_{new ImuProcess()};
-    geometry_msgs::Quaternion geo_quat_;
     M3D lidar_r_wrt_imu_{Eye3d};
     V3D lidar_t_wrt_imu_{Zero3d};
 
@@ -163,9 +166,6 @@ class Mapping
     bool isIgGicpActive_                = false;  ///< 在预热结束后的第一帧固定切换。
     bool map_initialized_               = false;
     bool isObservationRejected_ = false;  ///< 未获有效后验或保护拒绝时，本帧只发布预测，跳过写图。
-
-    // -------------------------- ROS transport state ---------------------------
-    PublishSubscribe publish_subscribe_;
 
     // -------------------------- Diagnostics/timing ----------------------------
     int effective_feature_num_    = 0;

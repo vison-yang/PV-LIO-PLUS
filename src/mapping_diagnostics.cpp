@@ -59,7 +59,6 @@
 #include "map_manager/map_config.h"
 #include "observation/ig_lio_gicp.h"
 #include "observation/weight_config.h"
-#include "utils.hpp"
 
 namespace pv_lio_plus
 {
@@ -123,7 +122,7 @@ void Mapping::OpenTimingLog()
 
     if (config_.timing_log_path_.empty())
     {
-        const std::string stem = result_file_stem(pv_lio_plus::MapTypeName(config_.map_manager_config().type));
+        const std::string stem = ResultFileStem(config_.map_manager_config().type);
         timing_output_path_    = (std::filesystem::path(config_.root_dir_) / (stem + "_timing.csv")).string();
     }
     else
@@ -170,14 +169,28 @@ void Mapping::OpenTimingLog()
     ROS_INFO("Per-frame timing log: %s", timing_output_path_.c_str());
 }
 
+/** @brief 只统计已发布帧。帧序号同时用于观测预热，关闭耗时日志也必须递增。 */
+void Mapping::RecordFrameStatistics(double lidarEndTime, bool isConverged)
+{
+    const double frameCount = static_cast<double>(scan_total_count_ + 1);
+    avg_eseikf_time_ += (eseikf_time_ - avg_eseikf_time_) / frameCount;
+    avg_search_time_ += (search_time_ - avg_search_time_) / frameCount;
+    avg_update_time_ += (update_time_ - avg_update_time_) / frameCount;
+    avg_total_time_ += (total_time_ - avg_total_time_) / frameCount;
+    ++scan_total_count_;
+
+    if (config_.timing_log_en_)
+    {
+        WriteTimingLog(lidarEndTime, isConverged);
+        return;
+    }
+    std::printf("[%4.4f] Pos: %3.3f %3.3f %3.3f %d\n", lidarEndTime - first_lidar_time_, state_point_.pos(0),
+                state_point_.pos(1), state_point_.pos(2), static_cast<int>(isConverged));
+}
+
 /** @brief 记录单帧位姿、耗时及观测拒绝/地图修订状态，不强制逐帧刷盘。 */
 void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
 {
-    if (!config_.timing_log_en_)
-    {
-        return;
-    }
-
     std::printf(
         "[%4.4f] Pos: %3.3f %3.3f %3.3f %d | ms cur(avg): search %.3f(%.3f), ikf %.3f(%.3f), "
         "update %.3f(%.3f), total %.3f(%.3f)\n",
@@ -190,12 +203,14 @@ void Mapping::WriteTimingLog(double lidar_end_time, bool converged)
         return;
     }
 
+    // Eigen 系数按 xyzw 存放，CSV 和轨迹文件按 wxyz 输出。
+    const auto& q = state_point_.rot.coeffs();
     timing_output_ << scan_total_count_ << ',' << lidar_end_time << ',' << lidar_end_time - first_lidar_time_ << ','
                    << static_cast<int>(converged) << ',' << state_point_.pos(0) << ',' << state_point_.pos(1) << ','
-                   << state_point_.pos(2) << ',' << geo_quat_.w << ',' << geo_quat_.x << ',' << geo_quat_.y << ','
-                   << geo_quat_.z << ',' << search_time_ << ',' << avg_search_time_ << ',' << eseikf_time_ << ','
-                   << avg_eseikf_time_ << ',' << update_time_ << ',' << avg_update_time_ << ',' << total_time_ << ','
-                   << avg_total_time_ << ',' << effective_feature_num_ << ',';
+                   << state_point_.pos(2) << ',' << q[3] << ',' << q[0] << ',' << q[1] << ',' << q[2] << ','
+                   << search_time_ << ',' << avg_search_time_ << ',' << eseikf_time_ << ',' << avg_eseikf_time_ << ','
+                   << update_time_ << ',' << avg_update_time_ << ',' << total_time_ << ',' << avg_total_time_ << ','
+                   << effective_feature_num_ << ',';
     const auto stats = ReadMapStatistics();
     timing_output_ << stats.size_ << ',' << static_cast<int>(isObservationRejected_) << ',' << stats.revision_;
     if (config_.observationWeightModel_ == observation::WeightModel::Idw)
@@ -234,7 +249,7 @@ void Mapping::OpenIgGicpPairLog()
 {
     if (!config_.isIgGicpPairLogEnabled_) return;
     cntIgGicpPairsWritten_ = 0;
-    const auto stem        = result_file_stem(MapTypeName(config_.map_manager_config().type));
+    const auto stem        = ResultFileStem(config_.map_manager_config().type);
     const auto path        = std::filesystem::path(config_.root_dir_) / (stem + "_gicp_pairs.csv");
 
     std::error_code error;
@@ -333,7 +348,7 @@ void Mapping::OpenIOctreeQueryLog()
 {
     if (!config_.isIOctreeQueryLogEnabled_) return;
     cntIOctreeQueriesWritten_ = 0;
-    const auto stem           = result_file_stem(MapTypeName(config_.map_manager_config().type));
+    const auto stem           = ResultFileStem(config_.map_manager_config().type);
     const auto path           = std::filesystem::path(config_.root_dir_) / (stem + "_queries.csv");
 
     std::error_code error;

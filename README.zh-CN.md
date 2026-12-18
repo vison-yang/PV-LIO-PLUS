@@ -77,36 +77,28 @@ ikd-tree 和 iVox 的 `nearest_max_range` 现统一以米表示。ikd-tree 将�
 
 ## 结构
 
-节点持有同一份建图状态。[主循环](src/mapping.cpp)调度每帧处理，[后端观测与地图更新](src/mapping_backend.cpp)调用原生地图，[几何变换](src/mapping_geometry.cpp)负责点与协方差，[诊断输出](src/mapping_diagnostics.cpp)记录耗时和逐查询数据。
+从 [`Mapping::Run`](src/mapping.cpp) 开始读。主线程在 `ros::spinOnce()` 中接收数据，每次最多消费一帧。初始地图由独立的一帧建立，后续配准帧按下图处理。
 
-```text
-激光雷达 / IMU
-      |
-      v
-共用预处理、去畸变和 IMU 状态传播
-      |
-      v
-MapManager：地图存储、更新与匹配
-  |-- VoxelMap       --> 概率平面观测
-  |-- VoxelMap++     --> 原生平面观测
-  |-- ikd-tree       --> 共用点面适配器
-  |-- iVox           --> 共用点面适配器
-  |-- C3P-VoxelMap   --> 原生概率平面观测
-  |-- OctVox         --> 固定信息量的平面观测
-  |-- R-VoxelMap     --> 递归概率平面观测
-  |-- hVox           --> PKO 加权的预计算 surfel 观测
-  |-- i-Octree       --> 共用点面观测适配器
-  |-- iG-LIO         --> 共用五点 float QR 标量点面观测
-  `-- BIEVR          --> 专用 HeightSample 高度观测
-      |
-      v
-后端观测分发 --> 共用 IKFoM 更新
-      |
-      v
-地图更新、轨迹 / 地图 / 耗时输出
+```mermaid
+flowchart TD
+    A["SensorInput · 同步一帧 LiDAR 和 IMU"] --> B["PrepareScan · 传播、去畸变、降采样"]
+    B --> C["RegisterScan · 迭代更新滤波器"]
+    C --> D{"观测被拒绝？"}
+    D -->|否| E["UpdateMap · 写入后验点并按配置移动窗口"]
+    D -->|是| F["保留预测状态，跳过写图"]
+    E --> G["MappingOutput · 发布并记录本帧"]
+    F --> G
+    G --> H["RecordFrameStatistics · 统计与诊断"]
 ```
 
-`MapManager` 管理地图存储与查询，对应观测路径构造残差、雅可比和信息量。通用带类型 surfel、高斯与可复用高度图观测接口仍是未来设计；BIEVR 已通过专用 `HeightSample` 路径接入高度观测，hVox 则通过专用适配接入共用 `PlaneMatch` 与滤波循环。
+| 想了解的问题 | 从这里读 |
+| --- | --- |
+| 一帧需要等到哪条 IMU | [`SensorInput::TrySync`](src/sensor_input.cpp) 等到 IMU 覆盖帧尾，只消费时标不晚于帧尾的样本。点云与帧头一同入队。 |
+| 如何匹配和计算观测 | [`BuildObservationRows`](src/mapping.cpp) 选择观测分支。[后端观测](src/mapping_backend.cpp) 读取匹配，结合[坐标与协方差变换](src/mapping_geometry.cpp) 生成观测行。每次迭代都查询写入本帧前的地图。 |
+| 哪些帧会改变地图 | [`RegisterScan`](src/mapping.cpp) 在滤波后检查观测拒绝标志。收敛标志用于统计，单独的未收敛不会阻止写图。 |
+| 如何找到后端实现 | [`MapManager`](src/map_manager/map_manager.cpp) 的 `initialize`、`update`、`search` 分别处理建图、写图和点面查询。[各后端接口](doc/MAP_MANAGER_REFACTOR_PLAN.md) 说明专用查询和存储归属。 |
+| 发布和保存有什么区别 | [`MappingOutput`](src/mapping_output.cpp) 独立处理话题开关和文件保存。关闭路径发布仍记录轨迹，PCD 使用完整去畸变扫描。 |
+| 如何定位配置和输出 | [后端名称与文件前缀](src/map_manager/map_types.cpp) 统一处理别名。[诊断输出](src/mapping_diagnostics.cpp) 记录逐帧耗时、观测拒绝和地图修订号。 |
 
 ## 环境与编译
 

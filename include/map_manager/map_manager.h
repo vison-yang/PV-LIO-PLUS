@@ -62,12 +62,10 @@ struct HeightSample;
 namespace pv_lio_plus
 {
 /**
- * @brief Owns the selected local-map backend and exposes one lifecycle contract.
+ * @brief 持有当前原生地图，通过统一入口管理配置、初始化、查询、更新与局部窗口。
  *
- * Native PV voxel maps, FAST-LIO's ikd-tree, Faster-LIO's iVox, and the
- * C3P-VoxelMap implementation are owned here.  PV voxel backends retain their
- * native match types, while point-map and C3P adapters expose PlaneMatch to the
- * common observation path.
+ * 两种 PV 地图可直接返回原生匹配。高度、近邻和高斯统计各有专用查询，
+ * 观测层只使用查询结果，不持有底层地图节点。
  */
 class MapManager
 {
@@ -82,20 +80,13 @@ class MapManager
     MapManager(const MapManager &) = delete;
     MapManager &operator=(const MapManager &) = delete;
 
+    // 后端生命周期。update 在未初始化时会建立初始地图。
     void configure(const MapManagerConfig &config);
 
     const MapManagerConfig &config() const;
     MapType type() const;
     bool initialized() const;
     bool supports_selected_backend() const;
-
-    bool FindBievrHeight(const V3D &pointWorld, observation::HeightSample &sample) const;
-
-    bool FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neighbors) const;
-
-    bool VisitIgLioCandidates(const V3D &pointWorld,
-                              const std::function<bool(ig_lio_native::GridCandidate)> &visitor) const;
-
     void clear();
 
     void initialize(const MapPointList &points, const MapUpdateContext &context = MapUpdateContext{});
@@ -103,6 +94,7 @@ class MapManager
     void update(const MapPointList &points, std::uint32_t frame_number = 0,
                 const MapUpdateContext &context = MapUpdateContext{});
 
+    // 公共点面查询和两个保留原生残差的重载。
     void search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
 
     void search(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
@@ -114,6 +106,15 @@ class MapManager
     void search(const std::vector<voxel_map_plus_ns::pointWithCov> &points,
                 std::vector<voxel_map_plus_ns::ptpl> &matches, std::vector<V3D> &non_match);
 
+    // 专用观测查询不经过公共点面接口。
+    bool FindBievrHeight(const V3D &pointWorld, observation::HeightSample &sample) const;
+
+    bool FindIkdNeighbors(const V3D &pointWorld, std::vector<V3D> &neighbors) const;
+
+    bool VisitIgLioCandidates(const V3D &pointWorld,
+                              const std::function<bool(ig_lio_native::GridCandidate)> &visitor) const;
+
+    // 窗口、诊断统计与可视化。
     void move_window(const V3D &center, const V3D &half_extent);
 
     void erase_outside_window(const MapWindow &window);
@@ -128,110 +129,51 @@ class MapManager
     void publish_planes(const ros::Publisher &publisher, int max_voxel_layer) const;
 
    private:
-    static voxel_map_ns::pointWithCov ToVoxelPoint(const MapPoint &point);
+    void require_supported_backend() const;
+    void ResetBackendStorage();
+    void WriteHVox(const MapPointList &points, const MapUpdateContext &context, bool isInitial);
 
-    static voxel_map_plus_ns::pointWithCov ToVoxelPlusPoint(const MapPoint &point);
+    template <typename Update>
+    void UpdateWithRevision(Update &&apply);
 
-    static MapPoint FromVoxelPoint(const voxel_map_ns::pointWithCov &point);
-
-    static MapPoint FromVoxelPlusPoint(const voxel_map_plus_ns::pointWithCov &point);
-
-    static PlaneMatch FromVoxelMatch(const voxel_map_ns::ptpl &match);
-
-    static PlaneMatch FromVoxelPlusMatch(const voxel_map_plus_ns::ptpl &match);
-
-    static PlaneMatch FromC3PMatch(const c3p_map_ns::ptpl &match);
-
+    // ikd-tree 与 iVox 共用插入候选筛选，各自执行原生近邻查询。
     static PointType ToPointType(const V3D &point, float intensity = 0.0f);
-
     static MapPoint FromPointType(const PointType &point);
-
-    void configure_point_backends();
-
-    void initialize_voxel_map(const std::vector<voxel_map_ns::pointWithCov> &points);
-
-    void initialize_voxel_map_plus(const std::vector<voxel_map_plus_ns::pointWithCov> &points);
-
-    void update_voxel_map(const std::vector<voxel_map_ns::pointWithCov> &points, std::uint32_t frame_number);
-
-    void update_voxel_map_plus(const std::vector<voxel_map_plus_ns::pointWithCov> &points, std::uint32_t frame_number);
-
     void initialize_point_backend(const MapPointList &points);
-
-    void update_ikd_tree(const MapPointList &points);
-
-    void update_ivox(const MapPointList &points);
-
-    void initialize_c3p(const MapPointList &points);
-
-    void update_c3p(const MapPointList &points, std::uint32_t frame_number);
-
-    void initialize_octvox(const MapPointList &points);
-
-    void update_octvox(const MapPointList &points);
-
-    void initialize_r_voxelmap(const MapPointList &points);
-
-    void update_r_voxelmap(const MapPointList &points);
-
-    void search_r_voxelmap(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
-
-    void initialize_hvox(const MapPointList &points, const MapUpdateContext &context);
-
-    void update_hvox(const MapPointList &points, const MapUpdateContext &context);
-
-    void search_hvox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
-
-    void initialize_i_octree(const MapPointList &points);
-
-    void update_i_octree(const MapPointList &points);
-
-    void InitializeIGLio(const MapPointList &points);
-
-    void UpdateIGLio(const MapPointList &points);
-
-    void search_i_octree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match,
-                         IOctreeQueryDiagnostics *diagnostics);
-
-    void search_point_backend(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
-
+    void UpdatePointBackend(const MapPointList &points);
     void search_ikd_tree(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
-
     void search_ivox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
 
-    void search_c3p(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
+    // 原生 PV 地图共享点转换，匹配结果按各自的残差定义转换。
+    void initialize_voxel_map(const MapPointList &points);
+    void initialize_voxel_map_plus(const MapPointList &points);
+    void update_voxel_map(const MapPointList &points);
+    void update_voxel_map_plus(const MapPointList &points);
+    static PlaneMatch FromVoxelMatch(const voxel_map_ns::ptpl &match);
+    static PlaneMatch FromVoxelPlusMatch(const voxel_map_plus_ns::ptpl &match);
 
+    void initialize_c3p(const MapPointList &points);
+    void update_c3p(const MapPointList &points, std::uint32_t frame_number);
+    void search_c3p(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
+    static PlaneMatch FromC3PMatch(const c3p_map_ns::ptpl &match);
+
+    void update_octvox(const MapPointList &points);
+    void refresh_octvox_snapshot();
     void search_octvox(const MapPointList &points, PlaneMatchList &matches, std::vector<V3D> &non_match);
 
-    bool fit_point_plane(const MapPoint &query, const PointVector &neighbors, PlaneMatch &match, MapType backend) const;
-
-    void refresh_octvox_snapshot();
-
-    void erase_outside_ikd_window(const MapWindow &window);
-
-    void erase_outside_ivox_window(const MapWindow &window);
-
-    void erase_outside_c3p_window(const MapWindow &window);
-
-    void require_supported_backend() const;
-
-    void erase_outside_voxel_window(const MapWindow &window);
-
-    void erase_outside_voxel_plus_window(const MapWindow &window);
-
+    // 公共窗口按后端能力选择原地删除或保留点重建。
     static bool Inside(const V3D &point, const MapWindow &window);
-
+    void erase_outside_voxel_window(const MapWindow &window);
+    void erase_outside_voxel_plus_window(const MapWindow &window);
+    void erase_outside_ikd_window(const MapWindow &window);
+    void RebuildInsideWindow(const MapWindow &window);
     void filter_snapshot_to_window(const MapWindow &window);
 
-    /// Active backend configuration.
     MapManagerConfig config_;
-    /// Whether at least one point batch has initialized the backend.
-    bool initialized_ = false;
-    std::uint64_t revision_ = 0;
-    /// Current local-window bounds.
+    bool initialized_       = false;  ///< 空点批也可完成初始化。
+    std::uint64_t revision_ = 0;      ///< 需要刷新观测缓存时递增。
     MapWindow window_;
-    /// Common points retained for snapshots and backend rebuilds.
-    MapPointList map_points_;
+    MapPointList map_points_;  ///< 部分后端使用的快照和窗口重建点集。
 
     /// Native PV VoxelMap storage.
     std::unordered_map<voxel_map_ns::VOXEL_LOC, voxel_map_ns::OctoTree *> voxel_map_;

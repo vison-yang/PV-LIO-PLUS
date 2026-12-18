@@ -12,6 +12,7 @@
  * Modified: 2025-06-09, 2026-08-09; license notice updated: 2026-08-16.
  */
 
+/** @file voxel_map_util.hpp @brief VoxelMap 原生体素建图、概率平面匹配与可视化。 */
 #ifndef VOXEL_MAP_UTIL_HPP
 #define VOXEL_MAP_UTIL_HPP
 #include <Eigen/Core>
@@ -216,8 +217,11 @@ namespace voxel_map_ns
             // note: 这里只是表示平面参数被首次计算，不代表这是一个平面
             if (!plane->is_init)
             {
-                plane->id = plane_id;  //< 索引
-                plane_id++;
+                // 不同体素可并行初始化，领取可视化编号时必须同时递增计数。
+#ifdef MP_EN
+#pragma omp atomic capture
+#endif
+                plane->id = plane_id++;
                 plane->is_init = true;
             }
 
@@ -824,7 +828,7 @@ namespace voxel_map_ns
                 VOXEL_LOC position = bi->first;
                 for (const pointWithCov &p_v : bi->second)
                 {
-                    feat_map[position]->UpdateOctoTree(p_v);
+                    feat_map.at(position)->UpdateOctoTree(p_v);
                 }
             }
         }
@@ -961,16 +965,7 @@ namespace voxel_map_ns
         return;
     }
 
-    /**
-     * @brief 查找最近点并计算残差
-     * @param voxel_map
-     * @param voxel_size
-     * @param sigma_num // 3.0
-     * @param max_layer // 4
-     * @param pv_list
-     * @param ptpl_list
-     * @param non_match
-     */
+    /** @brief 并行查询概率平面，再按输入点顺序汇集匹配。保留原生未匹配输出语义。 */
     void BuildResidualListOMP(const unordered_map<VOXEL_LOC, OctoTree *> &voxel_map,
                               const double voxel_size, const double sigma_num,
                               const int max_layer,
@@ -978,18 +973,20 @@ namespace voxel_map_ns
                               std::vector<ptpl> &ptpl_list,
                               std::vector<Eigen::Vector3d> &non_match)
     {
-        // init
+        /** @brief 每个点独占结果和有效标志，避免并行写入同一个压缩位字。 */
+        struct QueryResult
+        {
+            ptpl match_;
+            bool isMatched_ = false;
+        };
         ptpl_list.clear();
         ptpl_list.reserve(pv_list.size());
-        std::vector<ptpl> all_ptpl_list(pv_list.size());
-        std::vector<bool> useful_ptpl(pv_list.size(), false);
+        std::vector<QueryResult> results(pv_list.size());
 
 #ifdef MP_EN
         omp_set_num_threads(MP_PROC_NUM);
 #pragma omp parallel for
 #endif
-        // note: 这个文章在实现的时候 第一层voxel并没有严格作为根节点，而是现有一个层次的结构，这样方便管理
-        //* 逐点计算
         for (size_t i = 0; i < pv_list.size(); ++i)
         {
             //* 计算体素位置
@@ -1010,17 +1007,15 @@ namespace voxel_map_ns
             if (iter != voxel_map.end())
             {
                 OctoTree *current_octo = iter->second;
-                ptpl single_ptpl;
-                bool is_sucess = false;
-                double prob    = 0;
+                auto &result           = results[i];
+                double prob            = 0;
 
-                //* 1.构建点面匹配对，返回值是single_ptpl，包含了点和面的所有信息
-                build_single_residual(pv, current_octo, 0, max_layer, sigma_num,
-                                      is_sucess, prob, single_ptpl);
+                build_single_residual(pv, current_octo, 0, max_layer, sigma_num, result.isMatched_, prob,
+                                      result.match_);
 
                 //* 如果不成功,根据当前点偏离voxel的程度,查找临近的voxel，再尝试一次构建
                 // note: 这里是为了处理点落在两个voxel边界的情况，可能真实匹配的平面在临近的voxel中
-                if (!is_sucess)
+                if (!result.isMatched_)
                 {
                     // 在中心点一侧偏离超过 1/4 体素长度（quater_length_），有可能是在 voxel 边缘，
                     // 对这个方向的 voxel_loc 偏离 1 位，综合三个方向，查找到最终的邻近 voxel
@@ -1054,31 +1049,16 @@ namespace voxel_map_ns
                     auto iter_near = voxel_map.find(near_position);
                     if (iter_near != voxel_map.end())
                     {
-                        build_single_residual(pv, iter_near->second, 0, max_layer, sigma_num,
-                                              is_sucess, prob, single_ptpl);
+                        build_single_residual(pv, iter_near->second, 0, max_layer, sigma_num, result.isMatched_, prob,
+                                              result.match_);
                     }
-                }
-
-                //* 查找匹配成功，记录匹配结果到 all_ptpl_list 的对应位置中
-                if (is_sucess)
-                {
-                    useful_ptpl[i]   = true;
-                    all_ptpl_list[i] = single_ptpl;
-                }
-                else
-                {
-                    useful_ptpl[i] = false;
                 }
             }
         }
 
-        //* 从 all_ptpl_list 依次记录到最终的 ptpl_list
-        for (size_t i = 0; i < useful_ptpl.size(); i++)
+        for (const auto &result : results)
         {
-            if (useful_ptpl[i])
-            {
-                ptpl_list.push_back(all_ptpl_list[i]);
-            }
+            if (result.isMatched_) ptpl_list.push_back(result.match_);
         }
     }
 

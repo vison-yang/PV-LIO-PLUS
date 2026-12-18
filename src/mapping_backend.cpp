@@ -952,7 +952,7 @@ PointCloudXYZI::Ptr Mapping::SnapshotMap() const
 /** @brief 用 ROS 发布器输出当前后端的体素平面。 */
 void Mapping::PublishVoxelPlanes()
 {
-    map_manager_->publish_planes(publish_subscribe_.voxel_map_publisher(), config_.publish_max_voxel_layer_);
+    map_manager_->publish_planes(output_.VoxelMapPublisher(), config_.publish_max_voxel_layer_);
 }
 
 /** @brief 读取当前后端的原生条目数和地图修订号。 */
